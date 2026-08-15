@@ -1,12 +1,12 @@
 -- RailConnect Multi-Database Initialization Script for PostgreSQL
 
-CREATE DATABASE railconnect_user;
-CREATE DATABASE railconnect_train_catalog;
-CREATE DATABASE railconnect_booking;
-CREATE DATABASE railconnect_payment;
-CREATE DATABASE railconnect_notification;
-CREATE DATABASE railconnect_feedback;
-CREATE DATABASE railconnect_insight;
+CREATE DATABASE railconnect_users;
+CREATE DATABASE railconnect_train_catalogs;
+CREATE DATABASE railconnect_bookings;
+CREATE DATABASE railconnect_payments;
+CREATE DATABASE railconnect_notifications;
+CREATE DATABASE railconnect_feedbacks;
+CREATE DATABASE railconnect_insights;
 
 GRANT ALL PRIVILEGES ON DATABASE railconnect_user TO postgres;
 GRANT ALL PRIVILEGES ON DATABASE railconnect_train_catalog TO postgres;
