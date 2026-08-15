@@ -148,7 +148,7 @@ services:
   #     - "4002:4002"
   #   environment:
   #     SERVER_PORT: 4002
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_train_catalog
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_train_catalogs
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
@@ -171,7 +171,7 @@ services:
   #     - "4003:4003"
   #   environment:
   #     SERVER_PORT: 4003
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_booking
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_bookings
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
@@ -194,7 +194,7 @@ services:
   #     - "4004:4004"
   #   environment:
   #     SERVER_PORT: 4004
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_payment
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_payments
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
@@ -215,7 +215,7 @@ services:
   #     - "4005:4005"
   #   environment:
   #     SERVER_PORT: 4005
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_notification
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_notifications
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
   #     postgres:
@@ -235,7 +235,7 @@ services:
   #     - "4006:4006"
   #   environment:
   #     SERVER_PORT: 4006
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_feedback
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_feedbacks
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
   #     postgres:
@@ -255,7 +255,7 @@ services:
   #     - "4007:4007"
   #   environment:
   #     SERVER_PORT: 4007
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_insight
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_insights
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
   #     postgres:

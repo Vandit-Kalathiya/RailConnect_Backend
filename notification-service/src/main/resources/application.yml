@@ -5,7 +5,7 @@ spring:
   application:
     name: notification-service
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/railconnect_notification}
+    url: ${DB_URL:jdbc:postgresql://localhost:5432/railconnect_notifications}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD:postgrespassword}
     driver-class-name: org.postgresql.Driver
