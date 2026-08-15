@@ -1,0 +1,104 @@
+# =========================================================================
+# RailConnect Backend - Git Ignore
+# =========================================================================
+
+# -------------------------------------------------------------------------
+# Maven & Build Artifacts
+# -------------------------------------------------------------------------
+**/target/
+target/
+*.class
+*.jar
+*.war
+*.ear
+*.nar
+*.zip
+*.tar.gz
+*.rar
+
+# Maven local repository & crash logs
+.mvn/.pom_cache/
+hs_err_pid*
+replay_pid*
+
+# -------------------------------------------------------------------------
+# IDEs & Code Editors
+# -------------------------------------------------------------------------
+# IntelliJ IDEA
+.idea/
+*.iml
+*.iws
+*.ipr
+out/
+
+# Eclipse
+.apt_generated/
+.classpath
+.factorypath
+.project
+.settings/
+.springBeans
+.sts4-cache/
+
+# Visual Studio Code
+.vscode/
+*.code-workspace
+
+# NetBeans
+nbproject/private/
+build/
+nbbuild/
+dist/
+nbdist/
+.nb-gradle/
+
+# -------------------------------------------------------------------------
+# Logs, Temp Files & Runtime Data
+# -------------------------------------------------------------------------
+*.log
+logs/
+*.tmp
+*.bak
+*.swp
+*~
+
+# -------------------------------------------------------------------------
+# Secrets, Environment & Local Configs
+# -------------------------------------------------------------------------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.jks
+*.keystore
+
+# -------------------------------------------------------------------------
+# Operating System Files
+# -------------------------------------------------------------------------
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Windows
+Thumbs.db
+desktop.ini
+$RECYCLE.BIN/
+
+# Linux
+*~
+.directory
+
+# -------------------------------------------------------------------------
+# Docker Local Data Volumes
+# -------------------------------------------------------------------------
+postgres_data/
+redis_data/
+kafka_data/
+es_data/
+prometheus_data/
+grafana_data/
+loki_data/

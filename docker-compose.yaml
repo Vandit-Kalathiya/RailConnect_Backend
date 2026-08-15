@@ -1,0 +1,407 @@
+version: "3.9"
+
+services:
+  # =========================================================================
+  # 1. CORE INFRASTRUCTURE
+  # =========================================================================
+  postgres:
+    image: postgres:16-alpine
+    container_name: railconnect-postgres
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+      POSTGRES_DB: postgres
+    ports:
+      - "5432:5432"
+    volumes:
+      - ./docker/pgsql/init.sql:/docker-entrypoint-initdb.d/init.sql
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
+  redis:
+    image: redis:7-alpine
+    container_name: railconnect-redis
+    ports:
+      - "6379:6379"
+    command: ["redis-server", "--appendonly", "yes"]
+    volumes:
+      - redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
+  kafka:
+    image: confluentinc/cp-kafka:7.6.0
+    container_name: railconnect-kafka
+    ports:
+      - "9092:9092"
+      - "9094:9094"
+    environment:
+      KAFKA_NODE_ID: 1
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: 'CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,PLAINTEXT_HOST:PLAINTEXT'
+      KAFKA_ADVERTISED_LISTENERS: 'PLAINTEXT://kafka:29092,PLAINTEXT_HOST://localhost:9092'
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: 0
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_PROCESS_ROLES: 'broker,controller'
+      KAFKA_CONTROLLER_QUORUM_VOTERS: '1@kafka:29093'
+      KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092'
+      KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
+      KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
+      KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
+      CLUSTER_ID: 'railconnect-cluster-1'
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
+    volumes:
+      - kafka_data:/var/lib/kafka/data
+    healthcheck:
+      test: ["CMD-SHELL", "kafka-broker-api-versions --bootstrap-server localhost:9092 || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
+  elasticsearch:
+    image: elasticsearch:8.13.4
+    container_name: railconnect-elasticsearch
+    environment:
+      - discovery.type=single-node
+      - xpack.security.enabled=false
+      - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
+    ports:
+      - "9200:9200"
+    volumes:
+      - es_data:/usr/share/elasticsearch/data
+    healthcheck:
+      test: ["CMD-SHELL", "curl -s http://localhost:9200 >/dev/null || exit 1"]
+      interval: 10s
+      timeout: 10s
+      retries: 5
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
+  # =========================================================================
+  # 2. MICROSERVICES
+  # =========================================================================
+  # api-gateway:
+  #   build:
+  #     context: ./api-gateway
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-api-gateway
+  #   ports:
+  #     - "4000:4000"
+  #   environment:
+  #     SERVER_PORT: 4000
+  #   depends_on:
+  #     - user-service
+  #     - train-catalog-service
+  #     - booking-service
+  #     - payment-service
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # user-service:
+  #   build:
+  #     context: ./user-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-user-service
+  #   ports:
+  #     - "4001:4001"
+  #   environment:
+  #     SERVER_PORT: 4001
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_user
+  #     SPRING_DATA_REDIS_HOST: redis
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # train-catalog-service:
+  #   build:
+  #     context: ./train-catalog-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-train-catalog-service
+  #   ports:
+  #     - "4002:4002"
+  #   environment:
+  #     SERVER_PORT: 4002
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_train_catalog
+  #     SPRING_DATA_REDIS_HOST: redis
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # booking-service:
+  #   build:
+  #     context: ./booking-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-booking-service
+  #   ports:
+  #     - "4003:4003"
+  #   environment:
+  #     SERVER_PORT: 4003
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_booking
+  #     SPRING_DATA_REDIS_HOST: redis
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     redis:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # payment-service:
+  #   build:
+  #     context: ./payment-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-payment-service
+  #   ports:
+  #     - "4004:4004"
+  #   environment:
+  #     SERVER_PORT: 4004
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_payment
+  #     SPRING_DATA_REDIS_HOST: redis
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # notification-service:
+  #   build:
+  #     context: ./notification-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-notification-service
+  #   ports:
+  #     - "4005:4005"
+  #   environment:
+  #     SERVER_PORT: 4005
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_notification
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # feedback-service:
+  #   build:
+  #     context: ./feedback-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-feedback-service
+  #   ports:
+  #     - "4006:4006"
+  #   environment:
+  #     SERVER_PORT: 4006
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_feedback
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # insight-service:
+  #   build:
+  #     context: ./insight-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-insight-service
+  #   ports:
+  #     - "4007:4007"
+  #   environment:
+  #     SERVER_PORT: 4007
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_insight
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #   depends_on:
+  #     postgres:
+  #       condition: service_healthy
+  #     kafka:
+  #       condition: service_healthy
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
+  # =========================================================================
+  # 3. OBSERVABILITY STACK
+  # =========================================================================
+  prometheus:
+    image: prom/prometheus:v3.1.0
+    container_name: prometheus
+    networks:
+      - railconnect-network
+    ports:
+      - "9090:9090"
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    volumes:
+      - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./observability/prometheus/alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
+      - prometheus_data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+      - --web.enable-lifecycle
+    restart: unless-stopped
+
+  alertmanager:
+    image: prom/alertmanager:v0.27.0
+    container_name: alertmanager
+    networks:
+      - railconnect-network
+    ports:
+      - "9093:9093"
+    volumes:
+      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+    restart: unless-stopped
+
+  grafana:
+    image: grafana/grafana:11.4.0
+    container_name: grafana
+    networks:
+      - railconnect-network
+    ports:
+      - "3000:3000"
+    environment:
+      GF_SECURITY_ADMIN_USER: admin
+      GF_SECURITY_ADMIN_PASSWORD: railconnect_admin_pass
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_SERVER_ROOT_URL: http://localhost:3000
+    volumes:
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafana_data:/var/lib/grafana
+    depends_on:
+      - prometheus
+    restart: unless-stopped
+
+  kafka-ui:
+    image: ghcr.io/kafbat/kafka-ui:latest
+    container_name: kafka-ui
+    networks:
+      - railconnect-network
+    ports:
+      - "8070:8080"
+    environment:
+      KAFKA_CLUSTERS_0_NAME: railconnect
+      KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
+      DYNAMIC_CONFIG_ENABLED: "true"
+    depends_on:
+      - kafka
+    restart: unless-stopped
+
+  zipkin:
+    image: openzipkin/zipkin:latest
+    container_name: zipkin
+    networks:
+      - railconnect-network
+    ports:
+      - "9411:9411"
+    restart: unless-stopped
+
+  loki:
+    image: grafana/loki:3.0.0
+    container_name: loki
+    networks:
+      - railconnect-network
+    ports:
+      - "3100:3100"
+    volumes:
+      - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+
+  promtail:
+    image: grafana/promtail:3.0.0
+    container_name: promtail
+    networks:
+      - railconnect-network
+    volumes:
+      - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+      - /var/lib/docker/containers:/var/lib/docker/containers:ro
+    depends_on:
+      - loki
+    restart: unless-stopped
+
+  postgres-exporter:
+    image: prometheuscommunity/postgres-exporter:latest
+    container_name: postgres-exporter
+    networks:
+      - railconnect-network
+    environment:
+      DATA_SOURCE_NAME: postgresql://postgres:password@postgres:5432/postgres?sslmode=disable
+    restart: unless-stopped
+
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    container_name: redis-exporter
+    networks:
+      - railconnect-network
+    environment:
+      REDIS_ADDR: redis:6379
+    restart: unless-stopped
+
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:latest
+    container_name: kafka-exporter
+    networks:
+      - railconnect-network
+    command: ["--kafka.server=kafka:29092"]
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  redis_data:
+  kafka_data:
+  es_data:
+  prometheus_data:
+  grafana_data:
+  loki_data:
+
+networks:
+  railconnect-network:
+    driver: bridge
