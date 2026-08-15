@@ -1,0 +1,65 @@
+groups:
+  - name: railconnect-platform-alerts
+    rules:
+      - alert: ServiceDown
+        expr: up == 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "RailConnect Service {{ $labels.service }} is DOWN"
+          description: "Target {{ $labels.instance }} has been unreachable for more than 1 minute."
+
+      - alert: HighHttpErrorRate
+        expr: (sum(rate(http_server_requests_seconds_count{status=~"5.."}[5m])) by (service) / sum(rate(http_server_requests_seconds_count[5m])) by (service)) * 100 > 1
+        for: 3m
+        labels:
+          severity: critical
+        annotations:
+          summary: "High HTTP 5xx Error Rate in {{ $labels.service }}"
+          description: "Error rate in {{ $labels.service }} is {{ $value | printf \"%.2f\" }}% (exceeds 1.0% SLO target)."
+
+      - alert: SearchLatencyP95Breach
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~".*trains.*"}[5m])) by (le, service)) > 2
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Search P95 Latency SLO Breached in {{ $labels.service }}"
+          description: "Search p95 response time is {{ $value | printf \"%.2f\" }}s (exceeds 2.0s SLO target)."
+
+      - alert: BookingLatencyP95Breach
+        expr: histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{uri=~".*bookings.*"}[5m])) by (le, service)) > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Booking P95 Latency SLO Breached in {{ $labels.service }}"
+          description: "Booking confirmation p95 response time is {{ $value | printf \"%.2f\" }}s (exceeds 5.0s SLO target)."
+
+      - alert: KafkaDLQMessageAccumulation
+        expr: sum(kafka_topic_partition_current_offset{topic=~".*\\.dlq"}) by (topic) > 0
+        for: 1m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Dead Letter Queue Active: {{ $labels.topic }}"
+          description: "Messages detected in Dead Letter Queue {{ $labels.topic }}. Immediate investigation required."
+
+      - alert: KafkaHighConsumerLag
+        expr: sum(kafka_consumergroup_lag) by (consumergroup, topic) > 100
+        for: 5m
+        labels:
+          severity: warning
+        annotations:
+          summary: "High Kafka Consumer Lag in {{ $labels.consumergroup }}"
+          description: "Consumer group {{ $labels.consumergroup }} lag on topic {{ $labels.topic }} is {{ $value }}."
+
+      - alert: HighPaymentFailureRate
+        expr: (sum(rate(http_server_requests_seconds_count{service="payment-service", status=~"4..|5.."}[5m])) / sum(rate(http_server_requests_seconds_count{service="payment-service"}[5m]))) * 100 > 5
+        for: 2m
+        labels:
+          severity: critical
+        annotations:
+          summary: "Payment Failure Rate Anomaly"
+          description: "Payment failure rate is {{ $value | printf \"%.2f\" }}% (exceeds 5.0% threshold)."

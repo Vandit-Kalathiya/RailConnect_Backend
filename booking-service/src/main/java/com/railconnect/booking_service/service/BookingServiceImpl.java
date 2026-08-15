@@ -1,0 +1,327 @@
+package com.railconnect.booking_service.service;
+
+import com.railconnect.booking_service.dto.BookingDto;
+import com.railconnect.booking_service.dto.BookingPassengerDto;
+import com.railconnect.booking_service.dto.CancelBookingRequest;
+import com.railconnect.booking_service.dto.CancellationDto;
+import com.railconnect.booking_service.dto.CreateBookingRequest;
+import com.railconnect.booking_service.dto.PnrStatusResponse;
+import com.railconnect.booking_service.entity.Booking;
+import com.railconnect.booking_service.entity.BookingAuditLog;
+import com.railconnect.booking_service.entity.BookingPassenger;
+import com.railconnect.booking_service.entity.Cancellation;
+import com.railconnect.booking_service.event.BookingEventPublisher;
+import com.railconnect.booking_service.repository.BookingAuditLogRepository;
+import com.railconnect.booking_service.repository.BookingPassengerRepository;
+import com.railconnect.booking_service.repository.BookingRepository;
+import com.railconnect.booking_service.repository.CancellationRepository;
+import com.railconnect.common.exception.BusinessRuleException;
+import com.railconnect.common.exception.ResourceNotFoundException;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.math.RoundingMode;
+import java.security.SecureRandom;
+import java.time.Instant;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.LocalTime;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.UUID;
+import java.util.stream.Collectors;
+
+@Service
+public class BookingServiceImpl implements BookingService {
+
+    private static final SecureRandom RANDOM = new SecureRandom();
+
+    private final BookingRepository bookingRepository;
+    private final BookingPassengerRepository passengerRepository;
+    private final CancellationRepository cancellationRepository;
+    private final BookingAuditLogRepository auditLogRepository;
+    private final BookingEventPublisher eventPublisher;
+
+    public BookingServiceImpl(BookingRepository bookingRepository,
+                              BookingPassengerRepository passengerRepository,
+                              CancellationRepository cancellationRepository,
+                              BookingAuditLogRepository auditLogRepository,
+                              BookingEventPublisher eventPublisher) {
+        this.bookingRepository = bookingRepository;
+        this.passengerRepository = passengerRepository;
+        this.cancellationRepository = cancellationRepository;
+        this.auditLogRepository = auditLogRepository;
+        this.eventPublisher = eventPublisher;
+    }
+
+    @Override
+    @Transactional
+    public BookingDto createBooking(String userId, CreateBookingRequest request) {
+        // Tatkal Validation Rules
+        if ("TATKAL".equalsIgnoreCase(request.getQuota()) || "PREMIUM_TATKAL".equalsIgnoreCase(request.getQuota())) {
+            if (request.getPassengers().size() > 4) {
+                throw new BusinessRuleException("Tatkal quota permits maximum 4 passengers per booking");
+            }
+            validateTatkalBookingWindow(request.getTravelDate(), request.getTravelClass());
+        }
+
+        String pnr = generatePnr();
+
+        Booking booking = new Booking(
+                UUID.randomUUID().toString(),
+                pnr,
+                userId,
+                request.getTrainId(),
+                request.getTrainNumber(),
+                request.getTrainName(),
+                request.getOriginStationCode(),
+                request.getDestinationStationCode(),
+                request.getTravelDate(),
+                request.getTravelClass(),
+                request.getQuota(),
+                request.getTotalFare(),
+                "INITIATED"
+        );
+
+        Booking savedBooking = bookingRepository.save(booking);
+
+        List<BookingPassenger> passengers = new ArrayList<>();
+        for (CreateBookingRequest.CreateBookingPassengerRequest pReq : request.getPassengers()) {
+            BookingPassenger bp = new BookingPassenger(
+                    UUID.randomUUID().toString(),
+                    savedBooking,
+                    pReq.getFullName(),
+                    pReq.getAge(),
+                    pReq.getGender(),
+                    pReq.getBerthPreference(),
+                    null,
+                    "PENDING"
+            );
+            passengers.add(passengerRepository.save(bp));
+        }
+
+        savedBooking.setPassengers(passengers);
+
+        auditLogRepository.save(new BookingAuditLog(
+                UUID.randomUUID().toString(),
+                savedBooking.getId(),
+                "BOOKING_INITIATED",
+                "Booking created with PNR: " + pnr
+        ));
+
+        BookingDto dto = mapToDto(savedBooking);
+        eventPublisher.publishBookingCreated(pnr, dto);
+        return dto;
+    }
+
+    @Override
+    @Transactional
+    public BookingDto confirmBooking(String pnr, String holdReference, List<String> allocatedSeats, String status) {
+        Booking booking = bookingRepository.findByPnr(pnr)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
+
+        booking.setStatus(status != null ? status : "CONFIRMED");
+        booking.setHoldReference(holdReference);
+        booking.setUpdatedAt(Instant.now());
+
+        List<BookingPassenger> passengers = passengerRepository.findByBookingId(booking.getId());
+        for (int i = 0; i < passengers.size(); i++) {
+            BookingPassenger p = passengers.get(i);
+            if (allocatedSeats != null && i < allocatedSeats.size()) {
+                p.setAllocatedSeat(allocatedSeats.get(i));
+            }
+            p.setStatus(booking.getStatus());
+            passengerRepository.save(p);
+        }
+
+        Booking saved = bookingRepository.save(booking);
+        saved.setPassengers(passengers);
+
+        auditLogRepository.save(new BookingAuditLog(
+                UUID.randomUUID().toString(),
+                saved.getId(),
+                "BOOKING_CONFIRMED",
+                "Booking confirmed with status: " + booking.getStatus()
+        ));
+
+        BookingDto dto = mapToDto(saved);
+        eventPublisher.publishBookingConfirmed(pnr, dto);
+        return dto;
+    }
+
+    @Override
+    @Transactional
+    public CancellationDto cancelBooking(String pnr, String userId, CancelBookingRequest request) {
+        Booking booking = bookingRepository.findByPnr(pnr)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
+
+        if ("CANCELLED".equalsIgnoreCase(booking.getStatus())) {
+            throw new BusinessRuleException("Booking is already cancelled");
+        }
+
+        BigDecimal cancellationFee;
+        BigDecimal refundAmount;
+
+        // Cancellation charges rule (Flat 10% fee if more than 48h, 25% if 12-48h, 50% if <12h)
+        LocalDate today = LocalDate.now();
+        if (booking.getTravelDate().isAfter(today.plusDays(2))) {
+            cancellationFee = booking.getTotalFare().multiply(BigDecimal.valueOf(0.10)).setScale(2, RoundingMode.HALF_UP);
+        } else if (booking.getTravelDate().isAfter(today)) {
+            cancellationFee = booking.getTotalFare().multiply(BigDecimal.valueOf(0.25)).setScale(2, RoundingMode.HALF_UP);
+        } else {
+            cancellationFee = booking.getTotalFare().multiply(BigDecimal.valueOf(0.50)).setScale(2, RoundingMode.HALF_UP);
+        }
+        refundAmount = booking.getTotalFare().subtract(cancellationFee);
+
+        booking.setStatus("CANCELLED");
+        booking.setUpdatedAt(Instant.now());
+        bookingRepository.save(booking);
+
+        List<BookingPassenger> passengers = passengerRepository.findByBookingId(booking.getId());
+        for (BookingPassenger p : passengers) {
+            p.setStatus("CANCELLED");
+            passengerRepository.save(p);
+        }
+
+        Cancellation cancellation = new Cancellation(
+                UUID.randomUUID().toString(),
+                booking.getId(),
+                pnr,
+                request != null ? request.getReason() : "User requested cancellation",
+                refundAmount,
+                cancellationFee
+        );
+        Cancellation savedCancellation = cancellationRepository.save(cancellation);
+
+        auditLogRepository.save(new BookingAuditLog(
+                UUID.randomUUID().toString(),
+                booking.getId(),
+                "BOOKING_CANCELLED",
+                "Booking cancelled. Refund: " + refundAmount + ", Fee: " + cancellationFee
+        ));
+
+        CancellationDto dto = new CancellationDto(
+                savedCancellation.getId(),
+                savedCancellation.getBookingId(),
+                savedCancellation.getPnr(),
+                savedCancellation.getReason(),
+                savedCancellation.getRefundAmount(),
+                savedCancellation.getCancellationFee(),
+                savedCancellation.getCreatedAt()
+        );
+
+        eventPublisher.publishBookingCancelled(pnr, dto);
+        return dto;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PnrStatusResponse getPnrStatus(String pnr) {
+        Booking booking = bookingRepository.findByPnr(pnr)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
+
+        List<BookingPassenger> passengers = passengerRepository.findByBookingId(booking.getId());
+        List<BookingPassengerDto> passengerDtos = passengers.stream()
+                .map(this::mapPassengerToDto)
+                .collect(Collectors.toList());
+
+        return new PnrStatusResponse(
+                booking.getPnr(),
+                booking.getTrainNumber(),
+                booking.getTrainName(),
+                booking.getOriginStationCode(),
+                booking.getDestinationStationCode(),
+                booking.getTravelDate(),
+                booking.getTravelClass(),
+                booking.getQuota(),
+                booking.getTotalFare(),
+                booking.getStatus(),
+                passengerDtos,
+                booking.getCreatedAt()
+        );
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Page<BookingDto> getUserBookings(String userId, Pageable pageable) {
+        return bookingRepository.findByUserId(userId, pageable)
+                .map(this::mapToDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public BookingDto getBookingById(String id) {
+        Booking booking = bookingRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("Booking", "id", id));
+        return mapToDto(booking);
+    }
+
+    private String generatePnr() {
+        // Generates standard 10-digit PNR
+        long num = 1000000000L + (long)(RANDOM.nextDouble() * 9000000000L);
+        return String.valueOf(num);
+    }
+
+    private void validateTatkalBookingWindow(LocalDate travelDate, String travelClass) {
+        LocalDate today = LocalDate.now();
+        LocalTime now = LocalTime.now();
+
+        // Tatkal opens 1 day prior to journey date
+        if (travelDate.isAfter(today.plusDays(1))) {
+            throw new BusinessRuleException("Tatkal booking only opens 1 day prior to departure");
+        }
+
+        boolean isAc = "1A".equalsIgnoreCase(travelClass) || "2A".equalsIgnoreCase(travelClass)
+                || "3A".equalsIgnoreCase(travelClass) || "CC".equalsIgnoreCase(travelClass) || "EC".equalsIgnoreCase(travelClass);
+
+        if (travelDate.equals(today.plusDays(1))) {
+            if (isAc && now.isBefore(LocalTime.of(10, 0))) {
+                throw new BusinessRuleException("Tatkal booking for AC classes opens at 10:00 AM IST");
+            }
+            if (!isAc && now.isBefore(LocalTime.of(11, 0))) {
+                throw new BusinessRuleException("Tatkal booking for Non-AC classes opens at 11:00 AM IST");
+            }
+        }
+    }
+
+    private BookingDto mapToDto(Booking booking) {
+        List<BookingPassengerDto> passengerDtos = passengerRepository.findByBookingId(booking.getId()).stream()
+                .map(this::mapPassengerToDto)
+                .collect(Collectors.toList());
+
+        return new BookingDto(
+                booking.getId(),
+                booking.getPnr(),
+                booking.getUserId(),
+                booking.getTrainId(),
+                booking.getTrainNumber(),
+                booking.getTrainName(),
+                booking.getOriginStationCode(),
+                booking.getDestinationStationCode(),
+                booking.getTravelDate(),
+                booking.getTravelClass(),
+                booking.getQuota(),
+                booking.getTotalFare(),
+                booking.getStatus(),
+                booking.getHoldReference(),
+                passengerDtos,
+                booking.getCreatedAt(),
+                booking.getUpdatedAt()
+        );
+    }
+
+    private BookingPassengerDto mapPassengerToDto(BookingPassenger passenger) {
+        return new BookingPassengerDto(
+                passenger.getId(),
+                passenger.getFullName(),
+                passenger.getAge(),
+                passenger.getGender(),
+                passenger.getBerthPreference(),
+                passenger.getAllocatedSeat(),
+                passenger.getStatus()
+        );
+    }
+}

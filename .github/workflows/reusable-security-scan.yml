@@ -1,0 +1,29 @@
+name: Reusable Security Scan
+
+on:
+  workflow_call:
+    inputs:
+      image-name:
+        description: "Docker image reference to scan"
+        required: true
+        type: string
+      scan-severity:
+        description: "Severity levels to fail on"
+        required: false
+        default: "CRITICAL,HIGH"
+        type: string
+
+jobs:
+  security-scan:
+    name: Trivy Container Vulnerability Scan
+    runs-on: ubuntu-latest
+    steps:
+      - name: Run Trivy Vulnerability Scanner
+        uses: aquasecurity/trivy-action@master
+        with:
+          image-ref: ${{ inputs.image-name }}
+          format: "table"
+          exit-code: "1"
+          ignore-unfixed: true
+          vuln-type: "os,library"
+          severity: ${{ inputs.scan-severity }}

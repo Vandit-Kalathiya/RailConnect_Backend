@@ -1,0 +1,69 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "JVM Heap Used vs Max",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "jvm_memory_used_bytes{service=\"$service\", area=\"heap\"}", "legendFormat": "Used Heap", "refId": "A" },
+        { "expr": "jvm_memory_max_bytes{service=\"$service\", area=\"heap\"}", "legendFormat": "Max Heap", "refId": "B" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "JVM Garbage Collection Pause Time",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "rate(jvm_gc_pause_seconds_sum{service=\"$service\"}[1m])", "legendFormat": "GC Pause Time/s", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "HTTP Status Breakdown",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"$service\"}[1m])) by (status)", "legendFormat": "Status {{ status }}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "HTTP Endpoint Latency (P50, P95, P99)",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P50 {{ uri }}", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P95 {{ uri }}", "refId": "B" },
+        { "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P99 {{ uri }}", "refId": "C" }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["railconnect", "jvm", "http"],
+  "templating": {
+    "list": [
+      {
+        "current": { "selected": true, "text": "booking-service", "value": "booking-service" },
+        "hide": 0,
+        "includeAll": false,
+        "label": "Service",
+        "name": "service",
+        "options": [],
+        "query": "label_values(up{service=~\".+\"}, service)",
+        "refresh": 1,
+        "type": "query"
+      }
+    ]
+  },
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "RailConnect - Service JVM & HTTP Metrics",
+  "uid": "rc-service-jvm-http"
+}

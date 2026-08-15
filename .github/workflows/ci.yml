@@ -1,0 +1,184 @@
+name: RailConnect Platform CI Pipeline
+
+on:
+  push:
+    branches:
+      - main
+    tags:
+      - 'v*.*.*'
+  pull_request:
+    branches:
+      - main
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # =========================================================================
+  # Stage 1: Detect Changed Services via Path Filters
+  # =========================================================================
+  detect-changes:
+    name: Detect Changed Services
+    runs-on: ubuntu-latest
+    outputs:
+      common: ${{ steps.filter.outputs.common }}
+      api-gateway: ${{ steps.filter.outputs.api-gateway }}
+      user-service: ${{ steps.filter.outputs.user-service }}
+      train-catalog-service: ${{ steps.filter.outputs.train-catalog-service }}
+      booking-service: ${{ steps.filter.outputs.booking-service }}
+      payment-service: ${{ steps.filter.outputs.payment-service }}
+      notification-service: ${{ steps.filter.outputs.notification-service }}
+      feedback-service: ${{ steps.filter.outputs.feedback-service }}
+      insight-service: ${{ steps.filter.outputs.insight-service }}
+      is-release-or-main: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Filter Changed Paths
+        id: filter
+        uses: dorny/paths-filter@v3
+        with:
+          filters: |
+            common:
+              - 'railconnect-common/**'
+            api-gateway:
+              - 'api-gateway/**'
+              - 'railconnect-common/**'
+            user-service:
+              - 'user-service/**'
+              - 'railconnect-common/**'
+            train-catalog-service:
+              - 'train-catalog-service/**'
+              - 'railconnect-common/**'
+            booking-service:
+              - 'booking-service/**'
+              - 'railconnect-common/**'
+            payment-service:
+              - 'payment-service/**'
+              - 'railconnect-common/**'
+            notification-service:
+              - 'notification-service/**'
+              - 'railconnect-common/**'
+            feedback-service:
+              - 'feedback-service/**'
+              - 'railconnect-common/**'
+            insight-service:
+              - 'insight-service/**'
+              - 'railconnect-common/**'
+
+  # =========================================================================
+  # Stage 2: Fan-Out Independent Microservice Builds
+  # =========================================================================
+  build-api-gateway:
+    name: Gateway
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.api-gateway == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "api-gateway"
+      service-path: "api-gateway"
+      docker-repo: "railconnect-api-gateway"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-user-service:
+    name: User Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.user-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "user-service"
+      service-path: "user-service"
+      docker-repo: "railconnect-user-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-train-catalog-service:
+    name: Train Catalog
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.train-catalog-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "train-catalog-service"
+      service-path: "train-catalog-service"
+      docker-repo: "railconnect-train-catalog-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-booking-service:
+    name: Booking Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.booking-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "booking-service"
+      service-path: "booking-service"
+      docker-repo: "railconnect-booking-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-payment-service:
+    name: Payment Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.payment-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "payment-service"
+      service-path: "payment-service"
+      docker-repo: "railconnect-payment-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-notification-service:
+    name: Notification Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.notification-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "notification-service"
+      service-path: "notification-service"
+      docker-repo: "railconnect-notification-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-feedback-service:
+    name: Feedback Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.feedback-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "feedback-service"
+      service-path: "feedback-service"
+      docker-repo: "railconnect-feedback-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  build-insight-service:
+    name: Insight Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.insight-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "insight-service"
+      service-path: "insight-service"
+      docker-repo: "railconnect-insight-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}

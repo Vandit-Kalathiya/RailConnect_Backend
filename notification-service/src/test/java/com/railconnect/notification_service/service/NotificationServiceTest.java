@@ -1,0 +1,82 @@
+package com.railconnect.notification_service.service;
+
+import com.railconnect.notification_service.dto.NotificationDto;
+import com.railconnect.notification_service.dto.SendNotificationRequest;
+import com.railconnect.notification_service.entity.Notification;
+import com.railconnect.notification_service.event.NotificationEventPublisher;
+import com.railconnect.notification_service.repository.DeviceTokenRepository;
+import com.railconnect.notification_service.repository.NotificationRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+
+import java.util.HashMap;
+import java.util.Map;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class NotificationServiceTest {
+
+    @Mock
+    private NotificationRepository notificationRepository;
+
+    @Mock
+    private DeviceTokenRepository deviceTokenRepository;
+
+    @Mock
+    private NotificationTemplateEngine templateEngine;
+
+    @Mock
+    private NotificationEventPublisher eventPublisher;
+
+    @InjectMocks
+    private NotificationServiceImpl notificationService;
+
+    private Notification sampleNotification;
+
+    @BeforeEach
+    void setUp() {
+        sampleNotification = new Notification(
+                "notif-1", "user-1", "BOOKING_CONFIRMATION", "EMAIL",
+                "user@railconnect.com", "Booking Confirmation", "Your booking is confirmed.", "SENT"
+        );
+    }
+
+    @Test
+    void testSendNotificationSuccess() {
+        Map<String, Object> params = new HashMap<>();
+        params.put("pnr", "2849102847");
+        SendNotificationRequest request = new SendNotificationRequest(
+                "user-1", "BOOKING_CONFIRMATION", "EMAIL", "user@railconnect.com",
+                "Booking Confirmation", params
+        );
+
+        when(templateEngine.render(eq("BOOKING_CONFIRMATION"), any())).thenReturn("Your booking is confirmed.");
+        when(notificationRepository.save(any(Notification.class))).thenReturn(sampleNotification);
+
+        NotificationDto dto = notificationService.sendNotification(request);
+
+        assertNotNull(dto);
+        assertEquals("user-1", dto.getUserId());
+        assertEquals("SENT", dto.getStatus());
+        verify(eventPublisher, times(1)).publishNotificationSent(eq("notif-1"), any());
+    }
+
+    @Test
+    void testMarkAsRead() {
+        when(notificationRepository.findById("notif-1")).thenReturn(Optional.of(sampleNotification));
+        when(notificationRepository.save(any(Notification.class))).thenReturn(sampleNotification);
+
+        notificationService.markAsRead("notif-1");
+
+        assertTrue(sampleNotification.isRead());
+    }
+}

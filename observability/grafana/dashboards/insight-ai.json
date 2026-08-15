@@ -1,0 +1,69 @@
+{
+  "annotations": { "list": [] },
+  "editable": true,
+  "graphTooltip": 1,
+  "id": null,
+  "links": [],
+  "panels": [
+    {
+      "id": 1,
+      "title": "AI Concierge Chat Queries (req/s)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*chat.*\"}[1m]))", "legendFormat": "Chat Req/s", "refId": "A" }
+      ]
+    },
+    {
+      "id": 2,
+      "title": "Dynamic Pricing Prediction Rate",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*predict.*\"}[1m]))", "legendFormat": "Predictions/s", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "AI Chat P95 Response Latency (s)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\", uri=~\".*chat.*\"}[5m])) by (le))", "legendFormat": "P95 Chat Latency", "refId": "A" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "AI Service Success Rate (%)",
+      "type": "stat",
+      "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
+      "targets": [
+        { "expr": "(sum(rate(http_server_requests_seconds_count{service=\"insight-service\", status=\"200\"}[5m])) / sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[5m]))) * 100", "legendFormat": "Success Rate %", "refId": "A" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "AI Concierge & Intelligence Latency Breakdown",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\"}[5m])) by (le, uri))", "legendFormat": "P95 {{ uri }}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 6,
+      "title": "AI Service Throughput by Endpoint",
+      "type": "timeseries",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[1m])) by (uri)", "legendFormat": "{{ uri }}", "refId": "A" }
+      ]
+    }
+  ],
+  "refresh": "5s",
+  "schemaVersion": 39,
+  "tags": ["railconnect", "ai", "spring-ai", "insights"],
+  "time": { "from": "now-1h", "to": "now" },
+  "title": "RailConnect - Insight AI & Analytics",
+  "uid": "rc-insight-ai"
+}
