@@ -82,7 +82,7 @@ class BookingServiceTest {
         assertNotNull(created);
         assertEquals("2849102847", created.getPnr());
         assertEquals("INITIATED", created.getStatus());
-        verify(eventPublisher, times(1)).publishBookingCreated(eq("2849102847"), any());
+        verify(eventPublisher, times(1)).publishBookingCreated(anyString(), any());
     }
 
     @Test

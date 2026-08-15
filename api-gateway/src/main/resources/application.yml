@@ -7,10 +7,6 @@ spring:
   cloud:
     gateway:
       routes:
-        - id: auth-route
-          uri: lb://api-gateway
-          predicates:
-            - Path=/api/v1/auth/**
         - id: user-service-route
           uri: ${USER_SERVICE_URL:http://localhost:4001}
           predicates:
@@ -44,13 +40,6 @@ railconnect:
   jwt:
     secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
     expiration-ms: ${JWT_EXPIRATION_MS:86400000}
-
-eureka:
-  client:
-    service-url:
-      defaultZone: ${EUREKA_SERVER_URL:http://localhost:8761/eureka/}
-  instance:
-    prefer-ip-address: true
 
 management:
   endpoints:
