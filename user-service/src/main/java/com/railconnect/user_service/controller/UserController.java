@@ -1,7 +1,9 @@
 package com.railconnect.user_service.controller;
 
 import com.railconnect.common.constant.SecurityConstants;
+import com.railconnect.common.context.UserContext;
 import com.railconnect.common.dto.ApiResponse;
+import com.railconnect.common.exception.ForbiddenException;
 import com.railconnect.user_service.dto.CreateUserRequest;
 import com.railconnect.user_service.dto.UpdateUserRequest;
 import com.railconnect.user_service.dto.UserDto;
@@ -45,6 +47,7 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserDto>> getUserById(
             @PathVariable String id,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(id);
         UserDto userDto = userService.getUserById(id);
         return ResponseEntity.ok(ApiResponse.success(userDto, "User profile retrieved successfully", correlationId));
     }
@@ -53,6 +56,10 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserDto>> getUserByEmail(
             @RequestParam String email,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireAuthenticated();
+        if (!UserContext.isAdmin() && (UserContext.getEmail() == null || !UserContext.getEmail().equalsIgnoreCase(email))) {
+            throw new ForbiddenException("Access denied: You do not have permission to view this user profile");
+        }
         UserDto userDto = userService.getUserByEmail(email);
         return ResponseEntity.ok(ApiResponse.success(userDto, "User profile retrieved successfully", correlationId));
     }
@@ -62,6 +69,7 @@ public class UserController {
             @PathVariable String id,
             @Valid @RequestBody UpdateUserRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(id);
         UserDto userDto = userService.updateUser(id, request);
         return ResponseEntity.ok(ApiResponse.success(userDto, "User profile updated successfully", correlationId));
     }
@@ -71,6 +79,7 @@ public class UserController {
             @PathVariable String id,
             @RequestBody Map<String, String> payload,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(id);
         String profilePictureUrl = payload.get("profilePictureUrl");
         UserDto userDto = userService.updateProfilePicture(id, profilePictureUrl);
         return ResponseEntity.ok(ApiResponse.success(userDto, "Profile picture updated successfully", correlationId));
@@ -80,7 +89,9 @@ public class UserController {
     public ResponseEntity<ApiResponse<Void>> deleteUser(
             @PathVariable String id,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(id);
         userService.deleteUser(id);
         return ResponseEntity.ok(ApiResponse.success(null, "User deleted successfully", correlationId));
     }
 }
+

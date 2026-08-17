@@ -1,0 +1,16 @@
+package com.railconnect.common.event.auth;
+
+public enum AuthEventType {
+    USER_REGISTERED,
+    USER_EMAIL_VERIFIED,
+    LOGIN_SUCCEEDED,
+    LOGIN_FAILED,
+    USER_LOGGED_OUT,
+    PASSWORD_RESET_REQUESTED,
+    PASSWORD_RESET_COMPLETED,
+    SUSPICIOUS_TOKEN_REUSE,
+    OTP_REQUESTED,
+    OTP_VERIFIED,
+    MFA_ENABLED,
+    MFA_DISABLED
+}

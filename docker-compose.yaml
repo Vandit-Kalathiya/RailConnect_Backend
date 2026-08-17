@@ -1,29 +1,27 @@
-version: "3.9"
-
 services:
   # =========================================================================
-  # 1. CORE INFRASTRUCTURE
+  # 1. CORE INFRASTRUCTURE (Active: Redis, Kafka, Elasticsearch)
   # =========================================================================
-  postgres:
-    image: postgres:16-alpine
-    container_name: railconnect-postgres
-    environment:
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: password
-      POSTGRES_DB: postgres
-    ports:
-      - "5432:5432"
-    volumes:
-      - ./docker/pgsql/init.sql:/docker-entrypoint-initdb.d/init.sql
-      - postgres_data:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U postgres"]
-      interval: 5s
-      timeout: 5s
-      retries: 5
-    networks:
-      - railconnect-network
-    restart: unless-stopped
+  # postgres:
+  #   image: postgres:16-alpine
+  #   container_name: railconnect-postgres
+  #   environment:
+  #     POSTGRES_USER: postgres
+  #     POSTGRES_PASSWORD: password
+  #     POSTGRES_DB: postgres
+  #   ports:
+  #     - "5432:5432"
+  #   volumes:
+  #     - ./docker/pgsql/init.sql:/docker-entrypoint-initdb.d/init.sql
+  #     - postgres_data:/var/lib/postgresql/data
+  #   healthcheck:
+  #     test: ["CMD-SHELL", "pg_isready -U postgres"]
+  #     interval: 5s
+  #     timeout: 5s
+  #     retries: 5
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
 
   redis:
     image: redis:7-alpine
@@ -61,8 +59,8 @@ services:
       KAFKA_LISTENERS: 'PLAINTEXT://0.0.0.0:29092,CONTROLLER://0.0.0.0:29093,PLAINTEXT_HOST://0.0.0.0:9092'
       KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
-      KAFKA_LOG_DIRS: '/tmp/kraft-combined-logs'
-      CLUSTER_ID: 'railconnect-cluster-1'
+      KAFKA_LOG_DIRS: '/var/lib/kafka/data'
+      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
     volumes:
       - kafka_data:/var/lib/kafka/data
@@ -96,7 +94,7 @@ services:
     restart: unless-stopped
 
   # =========================================================================
-  # 2. MICROSERVICES
+  # 2. MICROSERVICES (Run locally via IDE / mvn spring-boot:run)
   # =========================================================================
   # api-gateway:
   #   build:
@@ -125,7 +123,7 @@ services:
   #     - "4001:4001"
   #   environment:
   #     SERVER_PORT: 4001
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_user
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_users
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
   #   depends_on:
@@ -267,7 +265,7 @@ services:
   #   restart: unless-stopped
 
   # =========================================================================
-  # 3. OBSERVABILITY STACK
+  # 3. OBSERVABILITY & TOOLS (Active: Prometheus, Grafana, Kafka UI)
   # =========================================================================
   prometheus:
     image: prom/prometheus:v3.1.0
@@ -288,16 +286,16 @@ services:
       - --web.enable-lifecycle
     restart: unless-stopped
 
-  alertmanager:
-    image: prom/alertmanager:v0.27.0
-    container_name: alertmanager
-    networks:
-      - railconnect-network
-    ports:
-      - "9093:9093"
-    volumes:
-      - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
-    restart: unless-stopped
+  # alertmanager:
+  #   image: prom/alertmanager:v0.27.0
+  #   container_name: alertmanager
+  #   networks:
+  #     - railconnect-network
+  #   ports:
+  #     - "9093:9093"
+  #   volumes:
+  #     - ./observability/alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml:ro
+  #   restart: unless-stopped
 
   grafana:
     image: grafana/grafana:11.4.0
@@ -325,7 +323,7 @@ services:
     networks:
       - railconnect-network
     ports:
-      - "8070:8080"
+      - "8050:8080"
     environment:
       KAFKA_CLUSTERS_0_NAME: railconnect
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
@@ -334,73 +332,73 @@ services:
       - kafka
     restart: unless-stopped
 
-  zipkin:
-    image: openzipkin/zipkin:latest
-    container_name: zipkin
-    networks:
-      - railconnect-network
-    ports:
-      - "9411:9411"
-    restart: unless-stopped
+  # zipkin:
+  #   image: openzipkin/zipkin:latest
+  #   container_name: zipkin
+  #   networks:
+  #     - railconnect-network
+  #   ports:
+  #     - "9411:9411"
+  #   restart: unless-stopped
 
-  loki:
-    image: grafana/loki:3.0.0
-    container_name: loki
-    networks:
-      - railconnect-network
-    ports:
-      - "3100:3100"
-    volumes:
-      - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
-      - loki_data:/loki
-    restart: unless-stopped
+  # loki:
+  #   image: grafana/loki:3.0.0
+  #   container_name: loki
+  #   networks:
+  #     - railconnect-network
+  #   ports:
+  #     - "3100:3100"
+  #   volumes:
+  #     - ./observability/loki/loki-config.yml:/etc/loki/local-config.yaml:ro
+  #     - loki_data:/loki
+  #   restart: unless-stopped
 
-  promtail:
-    image: grafana/promtail:3.0.0
-    container_name: promtail
-    networks:
-      - railconnect-network
-    volumes:
-      - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
-      - /var/lib/docker/containers:/var/lib/docker/containers:ro
-    depends_on:
-      - loki
-    restart: unless-stopped
+  # promtail:
+  #   image: grafana/promtail:3.0.0
+  #   container_name: promtail
+  #   networks:
+  #     - railconnect-network
+  #   volumes:
+  #     - ./observability/promtail/promtail-config.yml:/etc/promtail/config.yml:ro
+  #     - /var/lib/docker/containers:/var/lib/docker/containers:ro
+  #   depends_on:
+  #     - loki
+  #   restart: unless-stopped
 
-  postgres-exporter:
-    image: prometheuscommunity/postgres-exporter:latest
-    container_name: postgres-exporter
-    networks:
-      - railconnect-network
-    environment:
-      DATA_SOURCE_NAME: postgresql://postgres:password@postgres:5432/postgres?sslmode=disable
-    restart: unless-stopped
+  # postgres-exporter:
+  #   image: prometheuscommunity/postgres-exporter:latest
+  #   container_name: postgres-exporter
+  #   networks:
+  #     - railconnect-network
+  #   environment:
+  #     DATA_SOURCE_NAME: postgresql://postgres:password@postgres:5432/postgres?sslmode=disable
+  #   restart: unless-stopped
 
-  redis-exporter:
-    image: oliver006/redis_exporter:latest
-    container_name: redis-exporter
-    networks:
-      - railconnect-network
-    environment:
-      REDIS_ADDR: redis:6379
-    restart: unless-stopped
+  # redis-exporter:
+  #   image: oliver006/redis_exporter:latest
+  #   container_name: redis-exporter
+  #   networks:
+  #     - railconnect-network
+  #   environment:
+  #     REDIS_ADDR: redis:6379
+  #   restart: unless-stopped
 
-  kafka-exporter:
-    image: danielqsj/kafka-exporter:latest
-    container_name: kafka-exporter
-    networks:
-      - railconnect-network
-    command: ["--kafka.server=kafka:29092"]
-    restart: unless-stopped
+  # kafka-exporter:
+  #   image: danielqsj/kafka-exporter:latest
+  #   container_name: kafka-exporter
+  #   networks:
+  #     - railconnect-network
+  #   command: ["--kafka.server=kafka:29092"]
+  #   restart: unless-stopped
 
 volumes:
-  postgres_data:
+  # postgres_data:
   redis_data:
   kafka_data:
   es_data:
   prometheus_data:
   grafana_data:
-  loki_data:
+  # loki_data:
 
 networks:
   railconnect-network:

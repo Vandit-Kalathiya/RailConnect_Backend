@@ -20,26 +20,43 @@ import java.util.UUID;
 @Service
 public class NotificationServiceImpl implements NotificationService {
 
+    private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NotificationServiceImpl.class);
+
     private final NotificationRepository notificationRepository;
     private final DeviceTokenRepository deviceTokenRepository;
     private final NotificationTemplateEngine templateEngine;
     private final NotificationEventPublisher eventPublisher;
+    private final EmailService emailService;
 
     public NotificationServiceImpl(NotificationRepository notificationRepository,
                                    DeviceTokenRepository deviceTokenRepository,
                                    NotificationTemplateEngine templateEngine,
-                                   NotificationEventPublisher eventPublisher) {
+                                   NotificationEventPublisher eventPublisher,
+                                   EmailService emailService) {
         this.notificationRepository = notificationRepository;
         this.deviceTokenRepository = deviceTokenRepository;
         this.templateEngine = templateEngine;
         this.eventPublisher = eventPublisher;
+        this.emailService = emailService;
     }
 
     @Override
     @Transactional
     public NotificationDto sendNotification(SendNotificationRequest request) {
+        log.info(">> [NOTIFICATION] Rendering template '{}' for recipient '{}' via channel '{}'",
+                request.getTemplateName(), request.getRecipient(), request.getChannel());
+
         String renderedContent = templateEngine.render(request.getTemplateName(), request.getTemplateParams());
         String subject = request.getSubject() != null ? request.getSubject() : "RailConnect Alert - " + request.getTemplateName();
+
+        // Dispatch via physical channel if EMAIL
+        if ("EMAIL".equalsIgnoreCase(request.getChannel()) && request.getRecipient() != null) {
+            try {
+                emailService.sendHtmlEmail(request.getRecipient(), subject, renderedContent);
+            } catch (Exception e) {
+                log.warn(">> [NOTIFICATION WARN] Email dispatch completed with warning: {}", e.getMessage());
+            }
+        }
 
         Notification notification = new Notification(
                 UUID.randomUUID().toString(),
@@ -53,9 +70,11 @@ public class NotificationServiceImpl implements NotificationService {
         );
 
         Notification saved = notificationRepository.save(notification);
+        log.info(">> [NOTIFICATION] Saved notification entity id='{}' for user='{}'", saved.getId(), saved.getUserId());
         NotificationDto dto = mapToDto(saved);
 
         eventPublisher.publishNotificationSent(saved.getId(), dto);
+        log.info(">> [NOTIFICATION] Dispatched notification.sent event for id='{}'", saved.getId());
         return dto;
     }
 

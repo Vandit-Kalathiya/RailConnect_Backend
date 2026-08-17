@@ -3,6 +3,7 @@ package com.railconnect.common.constant;
 public final class KafkaTopics {
     private KafkaTopics() {}
 
+    public static final String AUTH_EVENTS = "auth.events";
     public static final String USER_EVENTS = "user.events";
     public static final String BOOKING_EVENTS = "booking.events";
     public static final String PAYMENT_EVENTS = "payment.events";
@@ -16,3 +17,4 @@ public final class KafkaTopics {
     public static final String BOOKING_DLQ = "booking.dlq";
     public static final String PAYMENT_DLQ = "payment.dlq";
 }
+

@@ -12,12 +12,30 @@ spring:
     enabled: false
   kafka:
     bootstrap-servers: localhost:9092
+  cloud:
+    compatibility-verifier:
+      enabled: false
+    discovery:
+      enabled: false
   autoconfigure:
     exclude:
       - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
       - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
       - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+      - org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration
+      - org.springframework.cloud.autoconfigure.RefreshAutoConfiguration
 
 eureka:
   client:
     enabled: false
+
+railconnect:
+  jwt:
+    secret: UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=
+    access-token-ttl-ms: 900000
+    secret-version: v1
+    issuer: test-issuer
+  mfa:
+    issuer: RailConnect
+  security:
+    mfa-encryption-key: test-encryption-key-for-mfa-test-environment

@@ -1,5 +1,8 @@
 package com.railconnect.notification_service.event;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.railconnect.common.event.EventEnvelope;
+import com.railconnect.common.event.auth.AuthEventPayload;
 import com.railconnect.notification_service.dto.SendNotificationRequest;
 import com.railconnect.notification_service.service.NotificationService;
 import org.slf4j.Logger;
@@ -16,18 +19,25 @@ public class NotificationKafkaConsumer {
     private static final Logger log = LoggerFactory.getLogger(NotificationKafkaConsumer.class);
 
     private final NotificationService notificationService;
+    private final ObjectMapper objectMapper;
 
-    public NotificationKafkaConsumer(NotificationService notificationService) {
+    public NotificationKafkaConsumer(NotificationService notificationService, ObjectMapper objectMapper) {
         this.notificationService = notificationService;
+        this.objectMapper = objectMapper;
     }
 
     @KafkaListener(topics = "booking.events", groupId = "notification-booking-group")
-    public void handleBookingEvents(Map<String, Object> event) {
-        String eventType = (String) event.get("eventType");
-        log.info("Notification received booking event: {}", eventType);
+    public void handleBookingEvents(EventEnvelope<?> envelope) {
+        String eventType = envelope.getEventType();
+        log.info(">> [KAFKA CONSUMER] Consumed booking event: '{}' (Event ID: '{}', Correlation ID: '{}')",
+                eventType, envelope.getEventId(), envelope.getCorrelationId());
 
-        Map<?, ?> payload = (Map<?, ?>) event.get("payload");
-        if (payload != null && payload.get("userId") != null) {
+        Object rawPayload = envelope.getPayload();
+        if (rawPayload != null) {
+            Map<?, ?> payload = (rawPayload instanceof Map<?, ?> map)
+                    ? map
+                    : objectMapper.convertValue(rawPayload, Map.class);
+
             String userId = (String) payload.get("userId");
             String pnr = (String) payload.get("pnr");
 
@@ -52,24 +62,97 @@ public class NotificationKafkaConsumer {
     }
 
     @KafkaListener(topics = "payment.events", groupId = "notification-payment-group")
-    public void handlePaymentEvents(Map<String, Object> event) {
-        String eventType = (String) event.get("eventType");
-        log.info("Notification received payment event: {}", eventType);
+    public void handlePaymentEvents(EventEnvelope<?> envelope) {
+        String eventType = envelope.getEventType();
+        log.info(">> [KAFKA CONSUMER] Consumed payment event: '{}' (Event ID: '{}', Correlation ID: '{}')",
+                eventType, envelope.getEventId(), envelope.getCorrelationId());
 
-        Map<?, ?> payload = (Map<?, ?>) event.get("payload");
-        if (payload != null && payload.get("userId") != null && "PaymentSucceeded".equalsIgnoreCase(eventType)) {
-            String userId = (String) payload.get("userId");
-            String pnr = (String) payload.get("pnr");
+        Object rawPayload = envelope.getPayload();
+        if (rawPayload != null) {
+            Map<?, ?> payload = (rawPayload instanceof Map<?, ?> map)
+                    ? map
+                    : objectMapper.convertValue(rawPayload, Map.class);
 
-            Map<String, Object> params = new HashMap<>();
-            params.put("pnr", pnr);
-            params.put("amount", payload.get("amount"));
-            params.put("paymentGateway", payload.get("paymentGateway"));
-            params.put("paymentId", payload.get("id"));
+            if (payload.get("userId") != null && "PaymentSucceeded".equalsIgnoreCase(eventType)) {
+                String userId = (String) payload.get("userId");
+                String pnr = (String) payload.get("pnr");
 
+                Map<String, Object> params = new HashMap<>();
+                params.put("pnr", pnr);
+                params.put("amount", payload.get("amount"));
+                params.put("paymentGateway", payload.get("paymentGateway"));
+                params.put("paymentId", payload.get("id"));
+
+                notificationService.sendNotification(new SendNotificationRequest(
+                        userId, "PAYMENT_RECEIPT", "EMAIL", "user@railconnect.com",
+                        "Payment Receipt - PNR: " + pnr, params
+                ));
+            }
+        }
+    }
+
+    @KafkaListener(topics = "auth.events", groupId = "notification-auth-group")
+    public void handleAuthEvents(EventEnvelope<?> envelope) {
+        String eventType = envelope.getEventType();
+        log.info(">> [KAFKA CONSUMER] Consumed auth event: '{}' (Event ID: '{}', Correlation ID: '{}')",
+                eventType, envelope.getEventId(), envelope.getCorrelationId());
+
+        Object rawPayload = envelope.getPayload();
+        if (rawPayload == null) {
+            log.warn(">> [KAFKA CONSUMER WARN] Auth event payload is null, skipping");
+            return;
+        }
+
+        AuthEventPayload payload;
+        if (rawPayload instanceof AuthEventPayload aep) {
+            payload = aep;
+        } else {
+            payload = objectMapper.convertValue(rawPayload, AuthEventPayload.class);
+        }
+
+        String userId = payload.getUserId();
+        String email = payload.getEmail();
+        log.info(">> [KAFKA CONSUMER] Processing auth event for userId='{}', email='{}'", userId, email);
+
+        Map<String, Object> metadata = payload.getMetadata();
+        if (metadata == null) {
+            metadata = new HashMap<>();
+        }
+
+        if (email == null || email.isBlank()) {
+            log.warn(">> [KAFKA CONSUMER WARN] Auth event {} has no recipient email, skipping", eventType);
+            return;
+        }
+
+        Map<String, Object> params = new HashMap<>(metadata);
+        params.put("email", email);
+
+        if ("USER_REGISTERED".equalsIgnoreCase(eventType)) {
             notificationService.sendNotification(new SendNotificationRequest(
-                    userId, "PAYMENT_RECEIPT", "EMAIL", "user@railconnect.com",
-                    "Payment Receipt - PNR: " + pnr, params
+                    userId,
+                    "USER_REGISTERED",
+                    "EMAIL",
+                    email,
+                    "Verify Your RailConnect Account",
+                    params
+            ));
+        } else if ("PASSWORD_RESET_REQUESTED".equalsIgnoreCase(eventType) || "USER_PASSWORD_RESET_REQUESTED".equalsIgnoreCase(eventType)) {
+            notificationService.sendNotification(new SendNotificationRequest(
+                    userId,
+                    "PASSWORD_RESET",
+                    "EMAIL",
+                    email,
+                    "Reset Your RailConnect Password",
+                    params
+            ));
+        } else if ("OTP_REQUESTED".equalsIgnoreCase(eventType) || "USER_OTP_REQUESTED".equalsIgnoreCase(eventType)) {
+            notificationService.sendNotification(new SendNotificationRequest(
+                    userId,
+                    "OTP_REQUESTED",
+                    "EMAIL",
+                    email,
+                    "Your RailConnect One-Time Password",
+                    params
             ));
         }
     }

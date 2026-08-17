@@ -4,45 +4,28 @@ server:
 spring:
   application:
     name: api-gateway
+  config:
+    import:
+      - "optional:file:.env[.properties]"
+      - "optional:file:../.env[.properties]"
   cloud:
-    gateway:
-      routes:
-        - id: user-service-route
-          uri: ${USER_SERVICE_URL:http://localhost:4001}
-          predicates:
-            - Path=/api/v1/users/**
-        - id: train-catalog-service-route
-          uri: ${TRAIN_CATALOG_SERVICE_URL:http://localhost:4002}
-          predicates:
-            - Path=/api/v1/trains/**, /api/v1/stations/**, /api/v1/availability/**, /api/v1/inventory/**, /api/v1/waitlist/**, /api/v1/rac/**
-        - id: booking-service-route
-          uri: ${BOOKING_SERVICE_URL:http://localhost:4003}
-          predicates:
-            - Path=/api/v1/bookings/**
-        - id: payment-service-route
-          uri: ${PAYMENT_SERVICE_URL:http://localhost:4004}
-          predicates:
-            - Path=/api/v1/payments/**
-        - id: notification-service-route
-          uri: ${NOTIFICATION_SERVICE_URL:http://localhost:4005}
-          predicates:
-            - Path=/api/v1/notifications/**
-        - id: feedback-service-route
-          uri: ${FEEDBACK_SERVICE_URL:http://localhost:4006}
-          predicates:
-            - Path=/api/v1/feedback/**
-        - id: insight-service-route
-          uri: ${INSIGHT_SERVICE_URL:http://localhost:4007}
-          predicates:
-            - Path=/api/v1/ai/**
+    compatibility-verifier:
+      enabled: false
+    refresh:
+      enabled: false
 
 railconnect:
   jwt:
-    secret: ${JWT_SECRET:404E635266556A586E3272357538782F413F4428472B4B6250645367566B5970}
-    expiration-ms: ${JWT_EXPIRATION_MS:86400000}
+    secret: ${JWT_SIGNING_SECRET:UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=}
+    previous-secret: ${JWT_PREVIOUS_SECRET:}
+    secret-version: ${JWT_SECRET_VERSION:v1}
+    expiration-ms: ${JWT_EXPIRATION_MS:900000}
 
 management:
   endpoints:
     web:
       exposure:
-        include: health,info,prometheus,gateway
+        include: health,info,prometheus,metrics,gateway
+  endpoint:
+    gateway:
+      enabled: true

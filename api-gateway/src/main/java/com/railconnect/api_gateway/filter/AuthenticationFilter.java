@@ -38,6 +38,21 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
     public GatewayFilter apply(Config config) {
         return (exchange, chain) -> {
             ServerHttpRequest request = exchange.getRequest();
+            String path = request.getURI().getPath();
+
+            // Public allowlist paths
+            if (isPublicPath(path)) {
+                // Strip any client-supplied identity headers even on public paths to prevent injection
+                ServerHttpRequest cleanedRequest = request.mutate()
+                        .headers(httpHeaders -> {
+                            httpHeaders.remove(SecurityConstants.USER_ID_HEADER);
+                            httpHeaders.remove(SecurityConstants.USER_EMAIL_HEADER);
+                            httpHeaders.remove(SecurityConstants.USER_ROLES_HEADER);
+                            httpHeaders.remove(SecurityConstants.MFA_VERIFIED_HEADER);
+                        })
+                        .build();
+                return chain.filter(exchange.mutate().request(cleanedRequest).build());
+            }
 
             String authHeader = request.getHeaders().getFirst(HttpHeaders.AUTHORIZATION);
             if (authHeader == null || authHeader.isBlank()) {
@@ -48,7 +63,7 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                 return onError(exchange, "Invalid Authorization header format. Expected 'Bearer <token>'", HttpStatus.UNAUTHORIZED);
             }
 
-            String token = authHeader.substring(7);
+            String token = authHeader.substring(7).trim();
             if (!jwtUtils.validateToken(token)) {
                 return onError(exchange, "JWT token is invalid or expired", HttpStatus.UNAUTHORIZED);
             }
@@ -57,19 +72,46 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                 String userId = jwtUtils.extractUserId(token);
                 String email = jwtUtils.extractEmail(token);
                 String roles = jwtUtils.extractRoles(token);
+                boolean mfaVerified = jwtUtils.extractMfaVerified(token);
 
+                // Strip client-supplied headers and set verified values from the HS512 token
                 ServerHttpRequest mutatedRequest = request.mutate()
+                        .headers(httpHeaders -> {
+                            httpHeaders.remove(SecurityConstants.USER_ID_HEADER);
+                            httpHeaders.remove(SecurityConstants.USER_EMAIL_HEADER);
+                            httpHeaders.remove(SecurityConstants.USER_ROLES_HEADER);
+                            httpHeaders.remove(SecurityConstants.MFA_VERIFIED_HEADER);
+                        })
                         .header(SecurityConstants.USER_ID_HEADER, userId != null ? userId : "")
                         .header(SecurityConstants.USER_EMAIL_HEADER, email != null ? email : "")
                         .header(SecurityConstants.USER_ROLES_HEADER, roles != null ? roles : "")
+                        .header(SecurityConstants.MFA_VERIFIED_HEADER, String.valueOf(mfaVerified))
                         .build();
 
                 return chain.filter(exchange.mutate().request(mutatedRequest).build());
             } catch (Exception ex) {
-                log.error("Failed to parse JWT token claims", ex);
+                log.error("Failed to parse JWT token claims for path: {}", path, ex);
                 return onError(exchange, "Failed to authenticate request", HttpStatus.UNAUTHORIZED);
             }
         };
+    }
+
+    private boolean isPublicPath(String path) {
+        if (path == null) {
+            return false;
+        }
+        return path.startsWith("/api/v1/auth/")
+                || path.startsWith("/actuator/")
+                || path.startsWith("/fallback/")
+                || path.equals("/api/v1/auth/login")
+                || path.equals("/api/v1/auth/register")
+                || path.equals("/api/v1/auth/verify-email")
+                || path.equals("/api/v1/auth/refresh")
+                || path.equals("/api/v1/auth/otp/request")
+                || path.equals("/api/v1/auth/otp/verify")
+                || path.equals("/api/v1/auth/forgot-password")
+                || path.equals("/api/v1/auth/reset-password")
+                || path.equals("/api/v1/auth/mfa/verify");
     }
 
     private Mono<Void> onError(ServerWebExchange exchange, String message, HttpStatus status) {

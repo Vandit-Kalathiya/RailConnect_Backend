@@ -37,6 +37,9 @@ class NotificationServiceTest {
     @Mock
     private NotificationEventPublisher eventPublisher;
 
+    @Mock
+    private EmailService emailService;
+
     @InjectMocks
     private NotificationServiceImpl notificationService;
 

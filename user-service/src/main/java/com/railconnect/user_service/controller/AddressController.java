@@ -1,6 +1,7 @@
 package com.railconnect.user_service.controller;
 
 import com.railconnect.common.constant.SecurityConstants;
+import com.railconnect.common.context.UserContext;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.user_service.dto.AddressDto;
 import com.railconnect.user_service.dto.CreateAddressRequest;
@@ -35,6 +36,7 @@ public class AddressController {
             @PathVariable String userId,
             @Valid @RequestBody CreateAddressRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         AddressDto dto = addressService.addAddress(userId, request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Address added successfully", correlationId));
@@ -44,6 +46,7 @@ public class AddressController {
     public ResponseEntity<ApiResponse<List<AddressDto>>> getAddresses(
             @PathVariable String userId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         List<AddressDto> list = addressService.getAddressesByUserId(userId);
         return ResponseEntity.ok(ApiResponse.success(list, "Addresses retrieved successfully", correlationId));
     }
@@ -53,6 +56,7 @@ public class AddressController {
             @PathVariable String userId,
             @PathVariable String addressId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         AddressDto dto = addressService.getAddressById(userId, addressId);
         return ResponseEntity.ok(ApiResponse.success(dto, "Address details retrieved successfully", correlationId));
     }
@@ -63,6 +67,7 @@ public class AddressController {
             @PathVariable String addressId,
             @Valid @RequestBody CreateAddressRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         AddressDto dto = addressService.updateAddress(userId, addressId, request);
         return ResponseEntity.ok(ApiResponse.success(dto, "Address updated successfully", correlationId));
     }
@@ -72,7 +77,9 @@ public class AddressController {
             @PathVariable String userId,
             @PathVariable String addressId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         addressService.deleteAddress(userId, addressId);
         return ResponseEntity.ok(ApiResponse.success(null, "Address deleted successfully", correlationId));
     }
 }
+

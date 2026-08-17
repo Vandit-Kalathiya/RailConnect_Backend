@@ -3,6 +3,7 @@ package com.railconnect.api_gateway;
 import org.springframework.boot.SpringApplication;
 import org.springframework.boot.autoconfigure.SpringBootApplication;
 
+import org.springframework.cloud.autoconfigure.RefreshAutoConfiguration;
 import org.springframework.cloud.client.CommonsClientAutoConfiguration;
 import org.springframework.cloud.client.ReactiveCommonsClientAutoConfiguration;
 import org.springframework.cloud.client.discovery.simple.SimpleDiscoveryClientAutoConfiguration;
@@ -12,7 +13,8 @@ import org.springframework.cloud.client.discovery.simple.reactive.SimpleReactive
         SimpleDiscoveryClientAutoConfiguration.class,
         SimpleReactiveDiscoveryClientAutoConfiguration.class,
         CommonsClientAutoConfiguration.class,
-        ReactiveCommonsClientAutoConfiguration.class
+        ReactiveCommonsClientAutoConfiguration.class,
+        RefreshAutoConfiguration.class
 })
 public class ApiGatewayApplication {
 

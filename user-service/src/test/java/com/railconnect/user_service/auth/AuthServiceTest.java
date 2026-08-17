@@ -1,0 +1,204 @@
+package com.railconnect.user_service.auth;
+
+import com.railconnect.common.exception.DuplicateResourceException;
+import com.railconnect.common.exception.UnauthorizedException;
+import com.railconnect.user_service.auth.dto.AuthResponse;
+import com.railconnect.user_service.auth.dto.LoginRequest;
+import com.railconnect.user_service.auth.dto.RefreshTokenRequest;
+import com.railconnect.user_service.auth.dto.RegisterRequest;
+import com.railconnect.user_service.auth.event.AuthEventPublisher;
+import com.railconnect.user_service.auth.service.AuthServiceImpl;
+import com.railconnect.user_service.dto.UserDto;
+import com.railconnect.user_service.entity.RefreshToken;
+import com.railconnect.user_service.entity.Role;
+import com.railconnect.user_service.entity.User;
+import com.railconnect.user_service.entity.UserStatus;
+import com.railconnect.user_service.repository.EmailVerificationTokenRepository;
+import com.railconnect.user_service.repository.MfaBackupCodeRepository;
+import com.railconnect.user_service.repository.PasswordResetTokenRepository;
+import com.railconnect.user_service.repository.RefreshTokenRepository;
+import com.railconnect.user_service.repository.RoleRepository;
+import com.railconnect.user_service.repository.UserPreferenceRepository;
+import com.railconnect.user_service.repository.UserRepository;
+import com.railconnect.user_service.security.AccountLockoutService;
+import com.railconnect.user_service.security.AesGcmEncryptor;
+import com.railconnect.user_service.security.JwtTokenProvider;
+import com.railconnect.user_service.security.PasswordPolicyValidator;
+import com.railconnect.user_service.security.TotpService;
+import org.apache.commons.codec.digest.DigestUtils;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.InjectMocks;
+import org.mockito.Mock;
+import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
+
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.List;
+import java.util.Optional;
+
+import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
+
+@ExtendWith(MockitoExtension.class)
+class AuthServiceTest {
+
+    @Mock
+    private UserRepository userRepository;
+    @Mock
+    private RoleRepository roleRepository;
+    @Mock
+    private RefreshTokenRepository refreshTokenRepository;
+    @Mock
+    private PasswordResetTokenRepository passwordResetTokenRepository;
+    @Mock
+    private EmailVerificationTokenRepository emailVerificationTokenRepository;
+    @Mock
+    private MfaBackupCodeRepository mfaBackupCodeRepository;
+    @Mock
+    private UserPreferenceRepository userPreferenceRepository;
+    @Mock
+    private PasswordEncoder passwordEncoder;
+    @Mock
+    private PasswordPolicyValidator passwordPolicyValidator;
+    @Mock
+    private AccountLockoutService accountLockoutService;
+    @Mock
+    private JwtTokenProvider jwtTokenProvider;
+    @Mock
+    private AesGcmEncryptor aesGcmEncryptor;
+    @Mock
+    private TotpService totpService;
+    @Mock
+    private AuthEventPublisher authEventPublisher;
+    @Mock
+    private StringRedisTemplate redisTemplate;
+
+    @InjectMocks
+    private AuthServiceImpl authService;
+
+    private User sampleUser;
+    private Role sampleRole;
+
+    @BeforeEach
+    void setUp() {
+        sampleUser = new User("user-123", "alice@railconnect.com", "Alice Smith", "1234567890");
+        sampleUser.setPasswordHash("hashed_password");
+        sampleUser.setStatus(UserStatus.ACTIVE);
+        sampleRole = new Role("role-1", "ROLE_USER");
+        sampleUser.addRole(sampleRole);
+    }
+
+    @Test
+    void testRegisterSuccess() {
+        RegisterRequest request = new RegisterRequest("alice@railconnect.com", "Password#12345", "Alice Smith", "1234567890");
+
+        when(userRepository.existsByEmail(request.getEmail())).thenReturn(false);
+        when(userRepository.existsByPhoneNumber(request.getPhoneNumber())).thenReturn(false);
+        when(passwordEncoder.encode(request.getPassword())).thenReturn("encoded_pass");
+        when(roleRepository.findByName("ROLE_USER")).thenReturn(Optional.of(sampleRole));
+        when(userRepository.save(any(User.class))).thenReturn(sampleUser);
+
+        UserDto userDto = authService.register(request, "127.0.0.1", "JUnit");
+
+        assertNotNull(userDto);
+        assertEquals("alice@railconnect.com", userDto.getEmail());
+        verify(emailVerificationTokenRepository, times(1)).save(any());
+        verify(authEventPublisher, times(1)).publishEvent(eq(com.railconnect.common.event.auth.AuthEventType.USER_REGISTERED), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testRegisterDuplicateEmailThrows() {
+        RegisterRequest request = new RegisterRequest("alice@railconnect.com", "Password#12345", "Alice Smith", "1234567890");
+        when(userRepository.existsByEmail(request.getEmail())).thenReturn(true);
+
+        assertThrows(DuplicateResourceException.class, () -> authService.register(request, "127.0.0.1", "JUnit"));
+    }
+
+    @Test
+    void testLoginSuccess() {
+        LoginRequest request = new LoginRequest("alice@railconnect.com", "Password#12345");
+
+        when(userRepository.findByEmail("alice@railconnect.com")).thenReturn(Optional.of(sampleUser));
+        when(accountLockoutService.isLocked(sampleUser)).thenReturn(false);
+        when(passwordEncoder.matches("Password#12345", "hashed_password")).thenReturn(true);
+        when(jwtTokenProvider.generateAccessToken(any(), any(), any(), anyBoolean(), anyBoolean(), anyBoolean())).thenReturn("mock.jwt.token");
+        when(jwtTokenProvider.getAccessTokenTtlMs()).thenReturn(900000L);
+
+        AuthResponse response = authService.login(request, "127.0.0.1", "JUnit");
+
+        assertNotNull(response);
+        assertEquals("mock.jwt.token", response.getAccessToken());
+        assertNotNull(response.getRefreshToken());
+        assertFalse(response.isMfaRequired());
+        verify(accountLockoutService, times(1)).resetFailedAttempts(sampleUser);
+        verify(refreshTokenRepository, times(1)).save(any());
+    }
+
+    @Test
+    void testLoginBadPasswordThrows() {
+        LoginRequest request = new LoginRequest("alice@railconnect.com", "WrongPassword#123");
+
+        when(userRepository.findByEmail("alice@railconnect.com")).thenReturn(Optional.of(sampleUser));
+        when(accountLockoutService.isLocked(sampleUser)).thenReturn(false);
+        when(passwordEncoder.matches("WrongPassword#123", "hashed_password")).thenReturn(false);
+
+        assertThrows(UnauthorizedException.class, () -> authService.login(request, "127.0.0.1", "JUnit"));
+        verify(accountLockoutService, times(1)).recordFailedAttempt(sampleUser);
+    }
+
+    @Test
+    void testRefreshTokenRotationSuccess() {
+        String rawToken = "raw-refresh-token-12345";
+        String tokenHash = DigestUtils.sha256Hex(rawToken);
+
+        RefreshToken storedToken = new RefreshToken(
+                sampleUser,
+                tokenHash,
+                "Mozilla",
+                "127.0.0.1",
+                Instant.now().plus(7, ChronoUnit.DAYS)
+        );
+
+        when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(storedToken));
+        when(refreshTokenRepository.save(any(RefreshToken.class))).thenAnswer(i -> i.getArgument(0));
+        when(jwtTokenProvider.generateAccessToken(any(), any(), any(), anyBoolean(), anyBoolean(), anyBoolean())).thenReturn("new.access.token");
+
+        RefreshTokenRequest request = new RefreshTokenRequest(rawToken);
+        AuthResponse response = authService.refreshToken(request, "127.0.0.1", "Mozilla");
+
+        assertNotNull(response);
+        assertEquals("new.access.token", response.getAccessToken());
+        assertNotNull(response.getRefreshToken());
+        assertNotEquals(rawToken, response.getRefreshToken());
+        assertTrue(storedToken.isRevoked());
+    }
+
+    @Test
+    void testRefreshTokenSuspiciousReuseRevokesTokenFamily() {
+        String rawToken = "reused-revoked-token";
+        String tokenHash = DigestUtils.sha256Hex(rawToken);
+
+        RefreshToken revokedToken = new RefreshToken(
+                sampleUser,
+                tokenHash,
+                "Mozilla",
+                "127.0.0.1",
+                Instant.now().plus(7, ChronoUnit.DAYS)
+        );
+        revokedToken.setRevokedAt(Instant.now().minus(1, ChronoUnit.HOURS)); // already revoked!
+
+        when(refreshTokenRepository.findByTokenHash(tokenHash)).thenReturn(Optional.of(revokedToken));
+
+        RefreshTokenRequest request = new RefreshTokenRequest(rawToken);
+
+        assertThrows(UnauthorizedException.class, () -> authService.refreshToken(request, "127.0.0.1", "Mozilla"));
+        verify(refreshTokenRepository, times(1)).revokeAllForUser(eq("user-123"), any());
+        verify(authEventPublisher, times(1)).publishEvent(eq(com.railconnect.common.event.auth.AuthEventType.SUSPICIOUS_TOKEN_REUSE), any(), any(), any(), any(), any(), any());
+    }
+}

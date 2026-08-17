@@ -116,7 +116,7 @@ mvn -f api-gateway/pom.xml spring-boot:run
 | :--- | :--- | :--- |
 | **API Gateway** | `http://localhost:4000` | — |
 | **Grafana Dashboards** | `http://localhost:3000` | `admin` / `railconnect_admin_pass` |
-| **Kafka UI** | `http://localhost:8070` | `admin` / `railconnect_kafka_pass` |
+| **Kafka UI** | `http://localhost:8050` | `admin` / `railconnect_kafka_pass` |
 | **Prometheus TSDB** | `http://localhost:9090` | — |
 | **Alertmanager** | `http://localhost:9093` | — |
 | **Zipkin Traces** | `http://localhost:9411` | — |

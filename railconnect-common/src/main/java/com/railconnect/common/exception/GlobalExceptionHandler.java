@@ -71,6 +71,13 @@ public class GlobalExceptionHandler {
                 .body(ApiResponse.error(ex.getCode(), ex.getMessage(), CorrelationContext.getCorrelationId()));
     }
 
+    @ExceptionHandler(ValidationException.class)
+    public ResponseEntity<ApiResponse<Void>> handleCustomValidation(ValidationException ex) {
+        log.warn("Validation error: {}", ex.getMessage());
+        return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                .body(ApiResponse.error(ex.getCode(), ex.getMessage(), CorrelationContext.getCorrelationId()));
+    }
+
     @ExceptionHandler(BookingException.class)
     public ResponseEntity<ApiResponse<Void>> handleBookingException(BookingException ex) {
         log.warn("Booking error: {}", ex.getMessage());

@@ -1,6 +1,7 @@
 package com.railconnect.user_service.controller;
 
 import com.railconnect.common.constant.SecurityConstants;
+import com.railconnect.common.context.UserContext;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.user_service.dto.UpdateUserPreferenceRequest;
 import com.railconnect.user_service.dto.UserPreferenceDto;
@@ -28,6 +29,7 @@ public class UserPreferenceController {
     public ResponseEntity<ApiResponse<UserPreferenceDto>> getPreference(
             @PathVariable String userId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         UserPreferenceDto dto = preferenceService.getPreferenceByUserId(userId);
         return ResponseEntity.ok(ApiResponse.success(dto, "User preferences retrieved successfully", correlationId));
     }
@@ -37,7 +39,9 @@ public class UserPreferenceController {
             @PathVariable String userId,
             @RequestBody UpdateUserPreferenceRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        UserContext.requireOwnerOrAdmin(userId);
         UserPreferenceDto dto = preferenceService.updatePreference(userId, request);
         return ResponseEntity.ok(ApiResponse.success(dto, "User preferences updated successfully", correlationId));
     }
 }
+
