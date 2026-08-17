@@ -45,13 +45,7 @@ public class EmailServiceImpl implements EmailService {
         log.info(">> [EMAIL] Processing HTML email request for recipient: '{}' | Subject: '{}'", to, subject);
 
         if (mailSender == null || mailUsername == null || mailUsername.isBlank()) {
-            log.info(">> [EMAIL] No SMTP credentials configured (spring.mail.username is empty). Running in LOCAL DEV MODE.");
-            log.info("======================= [DEV EMAIL DISPATCH] =======================");
-            log.info("TO: {}", to);
-            log.info("FROM: {} <{}>", fromName, fromEmail);
-            log.info("SUBJECT: {}", subject);
-            log.info("HTML BODY:\n{}", htmlContent);
-            log.info("====================================================================");
+            log.info("Missing values for mailSender : {} or mailUsername : {}", mailSender, mailUsername);
             return;
         }
 
