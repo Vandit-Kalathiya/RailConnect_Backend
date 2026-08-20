@@ -1,10 +1,13 @@
 package com.railconnect.notification_service.event;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.railconnect.common.constant.KafkaTopics;
 import com.railconnect.common.event.EventEnvelope;
 import com.railconnect.common.event.auth.AuthEventPayload;
+import com.railconnect.common.event.insight.InsightEventPayload;
 import com.railconnect.notification_service.dto.SendNotificationRequest;
 import com.railconnect.notification_service.service.NotificationService;
+import com.railconnect.notification_service.service.RealtimePushService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -19,14 +22,18 @@ public class NotificationKafkaConsumer {
     private static final Logger log = LoggerFactory.getLogger(NotificationKafkaConsumer.class);
 
     private final NotificationService notificationService;
+    private final RealtimePushService realtimePushService;
     private final ObjectMapper objectMapper;
 
-    public NotificationKafkaConsumer(NotificationService notificationService, ObjectMapper objectMapper) {
+    public NotificationKafkaConsumer(NotificationService notificationService,
+                                   RealtimePushService realtimePushService,
+                                   ObjectMapper objectMapper) {
         this.notificationService = notificationService;
+        this.realtimePushService = realtimePushService;
         this.objectMapper = objectMapper;
     }
 
-    @KafkaListener(topics = "booking.events", groupId = "notification-booking-group")
+    @KafkaListener(topics = KafkaTopics.BOOKING_EVENTS, groupId = "notification-booking-group")
     public void handleBookingEvents(EventEnvelope<?> envelope) {
         String eventType = envelope.getEventType();
         log.info(">> [KAFKA CONSUMER] Consumed booking event: '{}' (Event ID: '{}', Correlation ID: '{}')",
@@ -46,6 +53,14 @@ public class NotificationKafkaConsumer {
             params.put("trainNumber", payload.get("trainNumber"));
             params.put("totalFare", payload.get("totalFare"));
 
+            // Push real-time booking update over WebSocket
+            if (userId != null) {
+                Map<String, Object> wsPayload = new HashMap<>(payload.size());
+                payload.forEach((k, v) -> wsPayload.put(String.valueOf(k), v));
+                wsPayload.put("eventType", eventType);
+                realtimePushService.sendPrivateBookingUpdate(userId, wsPayload);
+            }
+
             if ("BookingConfirmed".equalsIgnoreCase(eventType)) {
                 notificationService.sendNotification(new SendNotificationRequest(
                         userId, "BOOKING_CONFIRMATION", "EMAIL", "user@railconnect.com",
@@ -61,7 +76,7 @@ public class NotificationKafkaConsumer {
         }
     }
 
-    @KafkaListener(topics = "payment.events", groupId = "notification-payment-group")
+    @KafkaListener(topics = KafkaTopics.PAYMENT_EVENTS, groupId = "notification-payment-group")
     public void handlePaymentEvents(EventEnvelope<?> envelope) {
         String eventType = envelope.getEventType();
         log.info(">> [KAFKA CONSUMER] Consumed payment event: '{}' (Event ID: '{}', Correlation ID: '{}')",
@@ -73,25 +88,32 @@ public class NotificationKafkaConsumer {
                     ? map
                     : objectMapper.convertValue(rawPayload, Map.class);
 
-            if (payload.get("userId") != null && "PaymentSucceeded".equalsIgnoreCase(eventType)) {
-                String userId = (String) payload.get("userId");
-                String pnr = (String) payload.get("pnr");
+            String userId = (String) payload.get("userId");
+            if (userId != null) {
+                // Push real-time payment update over WebSocket
+                Map<String, Object> wsPayload = new HashMap<>(payload.size());
+                payload.forEach((k, v) -> wsPayload.put(String.valueOf(k), v));
+                wsPayload.put("eventType", eventType);
+                realtimePushService.sendPrivatePaymentUpdate(userId, wsPayload);
 
-                Map<String, Object> params = new HashMap<>();
-                params.put("pnr", pnr);
-                params.put("amount", payload.get("amount"));
-                params.put("paymentGateway", payload.get("paymentGateway"));
-                params.put("paymentId", payload.get("id"));
+                if ("PaymentSucceeded".equalsIgnoreCase(eventType)) {
+                    String pnr = (String) payload.get("pnr");
+                    Map<String, Object> params = new HashMap<>();
+                    params.put("pnr", pnr);
+                    params.put("amount", payload.get("amount"));
+                    params.put("paymentGateway", payload.get("paymentGateway"));
+                    params.put("paymentId", payload.get("id"));
 
-                notificationService.sendNotification(new SendNotificationRequest(
-                        userId, "PAYMENT_RECEIPT", "EMAIL", "user@railconnect.com",
-                        "Payment Receipt - PNR: " + pnr, params
-                ));
+                    notificationService.sendNotification(new SendNotificationRequest(
+                            userId, "PAYMENT_RECEIPT", "EMAIL", "user@railconnect.com",
+                            "Payment Receipt - PNR: " + pnr, params
+                    ));
+                }
             }
         }
     }
 
-    @KafkaListener(topics = "auth.events", groupId = "notification-auth-group")
+    @KafkaListener(topics = KafkaTopics.AUTH_EVENTS, groupId = "notification-auth-group")
     public void handleAuthEvents(EventEnvelope<?> envelope) {
         String eventType = envelope.getEventType();
         log.info(">> [KAFKA CONSUMER] Consumed auth event: '{}' (Event ID: '{}', Correlation ID: '{}')",
@@ -154,6 +176,50 @@ public class NotificationKafkaConsumer {
                     "Your RailConnect One-Time Password",
                     params
             ));
+        }
+    }
+
+    @KafkaListener(topics = KafkaTopics.INSIGHT_EVENTS, groupId = "notification-insight-group")
+    public void handleInsightEvents(EventEnvelope<?> envelope) {
+        String eventType = envelope.getEventType();
+        log.info(">> [KAFKA CONSUMER] Consumed insight event: '{}' (Event ID: '{}', Correlation ID: '{}')",
+                eventType, envelope.getEventId(), envelope.getCorrelationId());
+
+        Object rawPayload = envelope.getPayload();
+        if (rawPayload == null) {
+            return;
+        }
+
+        InsightEventPayload insightPayload;
+        if (rawPayload instanceof InsightEventPayload iep) {
+            insightPayload = iep;
+        } else {
+            insightPayload = objectMapper.convertValue(rawPayload, InsightEventPayload.class);
+        }
+
+        if (insightPayload.getUserId() != null && !insightPayload.getUserId().isBlank()) {
+            // Push personalized insight to specific user queue: /user/{userId}/queue/insights
+            realtimePushService.sendPrivateInsight(insightPayload.getUserId(), insightPayload);
+        } else {
+            // Broadcast public transit insight / alert: /topic/insights
+            realtimePushService.broadcastInsight(insightPayload);
+        }
+    }
+
+    @KafkaListener(topics = KafkaTopics.INVENTORY_EVENTS, groupId = "notification-inventory-group")
+    public void handleInventoryEvents(EventEnvelope<?> envelope) {
+        String eventType = envelope.getEventType();
+        log.info(">> [KAFKA CONSUMER] Consumed inventory/train event: '{}' (Event ID: '{}')",
+                eventType, envelope.getEventId());
+
+        Object rawPayload = envelope.getPayload();
+        if (rawPayload != null) {
+            Map<?, ?> payload = (rawPayload instanceof Map<?, ?> map)
+                    ? map
+                    : objectMapper.convertValue(rawPayload, Map.class);
+
+            String trainNumber = (String) payload.get("trainNumber");
+            realtimePushService.broadcastTrainUpdate(trainNumber, payload);
         }
     }
 }

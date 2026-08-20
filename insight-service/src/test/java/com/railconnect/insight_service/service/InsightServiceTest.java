@@ -39,6 +39,9 @@ class InsightServiceTest {
     @Mock
     private TravelRecommendationRepository recommendationRepository;
 
+    @Mock
+    private com.railconnect.insight_service.event.InsightEventPublisher insightEventPublisher;
+
     private AiToolRegistry toolRegistry;
     private AiConciergeServiceImpl conciergeService;
     private PricingPredictionServiceImpl pricingService;
@@ -50,8 +53,8 @@ class InsightServiceTest {
         toolRegistry = new AiToolRegistry();
         conciergeService = new AiConciergeServiceImpl(conversationRepository, messageRepository, toolRegistry);
         pricingService = new PricingPredictionServiceImpl();
-        delayService = new DelayPredictionServiceImpl();
-        recommendationService = new RecommendationServiceImpl(recommendationRepository);
+        delayService = new DelayPredictionServiceImpl(insightEventPublisher);
+        recommendationService = new RecommendationServiceImpl(recommendationRepository, insightEventPublisher);
     }
 
     @Test

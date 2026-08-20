@@ -3,10 +3,12 @@ package com.railconnect.notification_service.controller;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.common.dto.PageResponse;
+import com.railconnect.common.dto.RealtimePushMessage;
 import com.railconnect.notification_service.dto.NotificationDto;
 import com.railconnect.notification_service.dto.RegisterDeviceTokenRequest;
 import com.railconnect.notification_service.dto.SendNotificationRequest;
 import com.railconnect.notification_service.service.NotificationService;
+import com.railconnect.notification_service.service.RealtimePushService;
 import jakarta.validation.Valid;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
@@ -27,9 +29,12 @@ import org.springframework.web.bind.annotation.RestController;
 public class NotificationController {
 
     private final NotificationService notificationService;
+    private final RealtimePushService realtimePushService;
 
-    public NotificationController(NotificationService notificationService) {
+    public NotificationController(NotificationService notificationService,
+                                  RealtimePushService realtimePushService) {
         this.notificationService = notificationService;
+        this.realtimePushService = realtimePushService;
     }
 
     @PostMapping("/send")
@@ -39,6 +44,18 @@ public class NotificationController {
         NotificationDto dto = notificationService.sendNotification(request);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success(dto, "Notification dispatched successfully", correlationId));
+    }
+
+    @PostMapping("/broadcast")
+    public ResponseEntity<ApiResponse<Void>> broadcastMessage(
+            @RequestBody RealtimePushMessage message,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        if ("ALERT".equalsIgnoreCase(message.getEventType())) {
+            realtimePushService.broadcastAlert(message);
+        } else {
+            realtimePushService.broadcastAnnouncement(message);
+        }
+        return ResponseEntity.ok(ApiResponse.success(null, "Realtime announcement broadcasted successfully", correlationId));
     }
 
     @GetMapping("/inbox")

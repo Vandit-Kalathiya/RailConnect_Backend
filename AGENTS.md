@@ -15,9 +15,9 @@ RailConnect is a distributed railway reservation and transit management platform
 - **Docker:** Docker engine with Docker Compose
 
 ### Infrastructure & Containerization
-- **Root Docker Compose:** `docker-compose.yaml` provides unified single-file orchestration for infrastructure (PostgreSQL, Redis, Kafka, Elasticsearch), all 8 microservices, and the full Observability Stack (Prometheus, Grafana, Alertmanager, Kafka UI, Zipkin, Loki, Promtail, Exporters).
-- **Per-Service Dockerfile:** Every microservice includes a dedicated `Dockerfile` for containerization on Java 25.
-- **Postgres Initialization:** `docker/pgsql/init.sql` initializes isolated schemas/databases for all services.
+  - **Root Docker Compose:** `docker-compose.yaml` provides unified single-file orchestration for infrastructure (PostgreSQL, Redis, Kafka, Elasticsearch), all 8 microservices, and the full Observability Stack (Prometheus, Grafana, Alertmanager, Kafka UI, Zipkin, Loki, Promtail, Exporters).
+  - **Per-Service Dockerfile:** Every microservice includes a dedicated `Dockerfile` for containerization on Java 25.
+  - **Postgres Initialization:** `docker/pgsql/init.sql` initializes isolated schemas/databases for all services.
 
 To start the entire platform:
 ```bash

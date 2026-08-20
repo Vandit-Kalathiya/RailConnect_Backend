@@ -6,6 +6,12 @@ import org.springframework.stereotype.Service;
 @Service
 public class DelayPredictionServiceImpl implements DelayPredictionService {
 
+    private final com.railconnect.insight_service.event.InsightEventPublisher insightEventPublisher;
+
+    public DelayPredictionServiceImpl(com.railconnect.insight_service.event.InsightEventPublisher insightEventPublisher) {
+        this.insightEventPublisher = insightEventPublisher;
+    }
+
     @Override
     public DelayPredictionResponse predictDelay(String trainNumber, String origin, String destination) {
         int estimatedDelay;
@@ -26,7 +32,7 @@ public class DelayPredictionServiceImpl implements DelayPredictionService {
             explanation = "Moderate section congestion detected during peak junction transit.";
         }
 
-        return new DelayPredictionResponse(
+        DelayPredictionResponse response = new DelayPredictionResponse(
                 trainNumber,
                 origin,
                 destination,
@@ -35,5 +41,20 @@ public class DelayPredictionServiceImpl implements DelayPredictionService {
                 onTimeProb,
                 explanation
         );
+
+        // Publish live delay prediction alert to Kafka for real-time WebSocket push
+        com.railconnect.common.event.insight.InsightEventPayload payload = new com.railconnect.common.event.insight.InsightEventPayload(
+                java.util.UUID.randomUUID().toString(),
+                null,
+                "DELAY_ALERT",
+                "Delay Forecast: Train #" + trainNumber + " (~" + estimatedDelay + " mins)",
+                explanation,
+                "DELAY",
+                java.util.Map.of("trainNumber", trainNumber, "estimatedDelay", estimatedDelay, "risk", risk, "onTimeProbability", onTimeProb),
+                "HIGH".equalsIgnoreCase(risk) ? "CRITICAL" : "MEDIUM".equalsIgnoreCase(risk) ? "WARNING" : "INFO"
+        );
+        insightEventPublisher.publishDelayAlert(trainNumber, payload);
+
+        return response;
     }
 }

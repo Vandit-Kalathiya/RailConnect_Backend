@@ -27,17 +27,20 @@ public class NotificationServiceImpl implements NotificationService {
     private final NotificationTemplateEngine templateEngine;
     private final NotificationEventPublisher eventPublisher;
     private final EmailService emailService;
+    private final RealtimePushService realtimePushService;
 
     public NotificationServiceImpl(NotificationRepository notificationRepository,
                                    DeviceTokenRepository deviceTokenRepository,
                                    NotificationTemplateEngine templateEngine,
                                    NotificationEventPublisher eventPublisher,
-                                   EmailService emailService) {
+                                   EmailService emailService,
+                                   RealtimePushService realtimePushService) {
         this.notificationRepository = notificationRepository;
         this.deviceTokenRepository = deviceTokenRepository;
         this.templateEngine = templateEngine;
         this.eventPublisher = eventPublisher;
         this.emailService = emailService;
+        this.realtimePushService = realtimePushService;
     }
 
     @Override
@@ -72,6 +75,14 @@ public class NotificationServiceImpl implements NotificationService {
         Notification saved = notificationRepository.save(notification);
         log.info(">> [NOTIFICATION] Saved notification entity id='{}' for user='{}'", saved.getId(), saved.getUserId());
         NotificationDto dto = mapToDto(saved);
+
+        // Push real-time event to connected UI client via WebSocket
+        try {
+            realtimePushService.sendPrivateNotification(saved.getUserId(), dto);
+        } catch (Exception e) {
+            log.warn(">> [NOTIFICATION WARN] Failed to push notification over WebSocket for user='{}': {}",
+                    saved.getUserId(), e.getMessage());
+        }
 
         eventPublisher.publishNotificationSent(saved.getId(), dto);
         log.info(">> [NOTIFICATION] Dispatched notification.sent event for id='{}'", saved.getId());

@@ -40,6 +40,9 @@ class NotificationServiceTest {
     @Mock
     private EmailService emailService;
 
+    @Mock
+    private RealtimePushService realtimePushService;
+
     @InjectMocks
     private NotificationServiceImpl notificationService;
 
@@ -70,6 +73,7 @@ class NotificationServiceTest {
         assertNotNull(dto);
         assertEquals("user-1", dto.getUserId());
         assertEquals("SENT", dto.getStatus());
+        verify(realtimePushService, times(1)).sendPrivateNotification(eq("user-1"), any());
         verify(eventPublisher, times(1)).publishNotificationSent(eq("notif-1"), any());
     }
 

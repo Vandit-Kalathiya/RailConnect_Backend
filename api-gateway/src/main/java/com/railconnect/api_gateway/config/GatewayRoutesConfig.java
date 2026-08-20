@@ -69,10 +69,15 @@ public class GatewayRoutesConfig {
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(paymentServiceUrl))
 
-                // Notification Service - Protected
+                // Notification Service - Protected REST API
                 .route("notification-service-route", r -> r
                         .path("/api/v1/notifications/**")
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
+                        .uri(notificationServiceUrl))
+
+                // Notification Service - Real-Time WebSocket & STOMP Broker
+                .route("notification-websocket-route", r -> r
+                        .path("/ws-notify/**", "/ws-notify")
                         .uri(notificationServiceUrl))
 
                 // Feedback Service - Protected

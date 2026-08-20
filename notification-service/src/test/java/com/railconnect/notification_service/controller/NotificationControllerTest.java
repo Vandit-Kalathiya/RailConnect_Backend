@@ -32,6 +32,9 @@ class NotificationControllerTest {
     @Mock
     private NotificationService notificationService;
 
+    @Mock
+    private com.railconnect.notification_service.service.RealtimePushService realtimePushService;
+
     @InjectMocks
     private NotificationController notificationController;
 
