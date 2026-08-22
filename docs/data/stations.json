@@ -1,0 +1,212 @@
+[
+  {
+    "id": "11111111-1111-1111-1111-111111110001",
+    "code": "NDLS",
+    "name": "New Delhi",
+    "city": "New Delhi",
+    "latitude": 28.6139,
+    "longitude": 77.2090,
+    "platformCount": 16,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110002",
+    "code": "NZM",
+    "name": "Hazrat Nizamuddin",
+    "city": "New Delhi",
+    "latitude": 28.5888,
+    "longitude": 77.2533,
+    "platformCount": 9,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110003",
+    "code": "MTJ",
+    "name": "Mathura Junction",
+    "city": "Mathura",
+    "latitude": 27.4924,
+    "longitude": 77.6737,
+    "platformCount": 10,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110004",
+    "code": "BTE",
+    "name": "Bharatpur Junction",
+    "city": "Bharatpur",
+    "latitude": 27.2173,
+    "longitude": 77.4900,
+    "platformCount": 5,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110005",
+    "code": "SWM",
+    "name": "Sawai Madhopur Junction",
+    "city": "Sawai Madhopur",
+    "latitude": 25.9928,
+    "longitude": 76.3686,
+    "platformCount": 4,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110006",
+    "code": "KOTA",
+    "name": "Kota Junction",
+    "city": "Kota",
+    "latitude": 25.1800,
+    "longitude": 75.8300,
+    "platformCount": 6,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110007",
+    "code": "NAD",
+    "name": "Nagda Junction",
+    "city": "Nagda",
+    "latitude": 23.4542,
+    "longitude": 75.4162,
+    "platformCount": 5,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110008",
+    "code": "RTM",
+    "name": "Ratlam Junction",
+    "city": "Ratlam",
+    "latitude": 23.3315,
+    "longitude": 75.0367,
+    "platformCount": 7,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110009",
+    "code": "DHD",
+    "name": "Dahod",
+    "city": "Dahod",
+    "latitude": 22.8361,
+    "longitude": 74.2562,
+    "platformCount": 3,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110010",
+    "code": "BRC",
+    "name": "Vadodara Junction",
+    "city": "Vadodara",
+    "latitude": 22.3072,
+    "longitude": 73.1812,
+    "platformCount": 7,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110011",
+    "code": "ANND",
+    "name": "Anand Junction",
+    "city": "Anand",
+    "latitude": 22.5645,
+    "longitude": 72.9289,
+    "platformCount": 6,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110012",
+    "code": "ADI",
+    "name": "Ahmedabad Junction",
+    "city": "Ahmedabad",
+    "latitude": 23.0225,
+    "longitude": 72.5714,
+    "platformCount": 12,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110013",
+    "code": "GNC",
+    "name": "Gandhinagar Capital",
+    "city": "Gandhinagar",
+    "latitude": 23.2156,
+    "longitude": 72.6369,
+    "platformCount": 4,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110014",
+    "code": "BH",
+    "name": "Bharuch Junction",
+    "city": "Bharuch",
+    "latitude": 21.7051,
+    "longitude": 72.9959,
+    "platformCount": 5,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110015",
+    "code": "ST",
+    "name": "Surat",
+    "city": "Surat",
+    "latitude": 21.1702,
+    "longitude": 72.8311,
+    "platformCount": 6,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110016",
+    "code": "BL",
+    "name": "Valsad",
+    "city": "Valsad",
+    "latitude": 20.6100,
+    "longitude": 72.9258,
+    "platformCount": 5,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110017",
+    "code": "VAPI",
+    "name": "Vapi",
+    "city": "Vapi",
+    "latitude": 20.3712,
+    "longitude": 72.9044,
+    "platformCount": 4,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110018",
+    "code": "VR",
+    "name": "Virar",
+    "city": "Palghar",
+    "latitude": 19.4588,
+    "longitude": 72.8081,
+    "platformCount": 8,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110019",
+    "code": "BVI",
+    "name": "Borivali",
+    "city": "Mumbai",
+    "latitude": 19.2288,
+    "longitude": 72.8541,
+    "platformCount": 10,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110020",
+    "code": "BDTS",
+    "name": "Bandra Terminus",
+    "city": "Mumbai",
+    "latitude": 19.0607,
+    "longitude": 72.8407,
+    "platformCount": 7,
+    "active": true
+  },
+  {
+    "id": "11111111-1111-1111-1111-111111110021",
+    "code": "MMCT",
+    "name": "Mumbai Central",
+    "city": "Mumbai",
+    "latitude": 18.9696,
+    "longitude": 72.8193,
+    "platformCount": 8,
+    "active": true
+  }
+]

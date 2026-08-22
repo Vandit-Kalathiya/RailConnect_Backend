@@ -264,9 +264,65 @@ services:
   #     - railconnect-network
   #   restart: unless-stopped
 
+  # simulation-service:
+  #   build:
+  #     context: ./simulation-service
+  #     dockerfile: Dockerfile
+  #   container_name: railconnect-simulation-service
+  #   ports:
+  #     - "4008:4008"
+  #   environment:
+  #     SERVER_PORT: 4008
+  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_simulations
+  #     SPRING_DATA_REDIS_HOST: redis
+  #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #     INFLUXDB_URL: http://influxdb:8086
+  #     INFLUXDB_TOKEN: railconnect-token
+  #     INFLUXDB_ORG: railconnect
+  #     INFLUXDB_BUCKET: railconnect_telemetry
+  #     INFLUXDB_ENABLED: "true"
+  #     QDRANT_HOST: qdrant
+  #     QDRANT_PORT: 6334
+  #   depends_on:
+  #     - kafka
+  #     - redis
+  #   networks:
+  #     - railconnect-network
+  #   restart: unless-stopped
+
   # =========================================================================
-  # 3. OBSERVABILITY & TOOLS (Active: Prometheus, Grafana, Kafka UI)
+  # 3. OBSERVABILITY & TOOLS (Active: Prometheus, Grafana, Kafka UI, InfluxDB, Qdrant)
   # =========================================================================
+  influxdb:
+    image: influxdb:2.7-alpine
+    container_name: railconnect-influxdb
+    ports:
+      - "8086:8086"
+    environment:
+      - DOCKER_INFLUXDB_INIT_MODE=setup
+      - DOCKER_INFLUXDB_INIT_USERNAME=admin
+      - DOCKER_INFLUXDB_INIT_PASSWORD=railconnect_admin_pass
+      - DOCKER_INFLUXDB_INIT_ORG=railconnect
+      - DOCKER_INFLUXDB_INIT_BUCKET=railconnect_telemetry
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=railconnect-token
+    volumes:
+      - influxdb_data:/var/lib/influxdb2
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
+  qdrant:
+    image: qdrant/qdrant:v1.9.0
+    container_name: railconnect-qdrant
+    ports:
+      - "6333:6333"
+      - "6334:6334"
+    volumes:
+      - qdrant_data:/qdrant/storage
+    networks:
+      - railconnect-network
+    restart: unless-stopped
+
   prometheus:
     image: prom/prometheus:v3.1.0
     container_name: prometheus
@@ -398,6 +454,8 @@ volumes:
   es_data:
   prometheus_data:
   grafana_data:
+  influxdb_data:
+  qdrant_data:
   # loki_data:
 
 networks:

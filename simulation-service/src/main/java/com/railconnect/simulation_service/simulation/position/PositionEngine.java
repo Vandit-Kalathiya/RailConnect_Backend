@@ -1,0 +1,60 @@
+package com.railconnect.simulation_service.simulation.position;
+
+import com.railconnect.simulation_service.client.MasterCatalogService;
+import com.railconnect.simulation_service.client.dto.StationCatalogDto;
+import com.railconnect.simulation_service.domain.train.TrainLifecycleState;
+import com.railconnect.simulation_service.simulation.state.TrainRuntimeState;
+import lombok.RequiredArgsConstructor;
+import org.springframework.stereotype.Component;
+
+import java.time.Duration;
+import java.time.Instant;
+
+@Component
+@RequiredArgsConstructor
+public class PositionEngine {
+
+    private final MasterCatalogService masterCatalogService;
+
+    public void advance(TrainRuntimeState state, Instant now) {
+        if (state == null || now == null) {
+            return;
+        }
+
+        if (state.getState() != TrainLifecycleState.RUNNING &&
+            state.getState() != TrainLifecycleState.APPROACHING_STATION &&
+            state.getState() != TrainLifecycleState.DELAYED) {
+            state.setLastTickTime(now);
+            return;
+        }
+
+        Instant lastTick = state.getLastTickTime() != null ? state.getLastTickTime() : now;
+        double elapsedSeconds = Math.max(0.0, Duration.between(lastTick, now).toMillis() / 1000.0);
+        if (elapsedSeconds <= 0.0) {
+            return;
+        }
+
+        double maxSpeedKmh = 130.0;
+        double distanceKm = 150.0; // standard segment length
+
+        SpeedProfile profile = new SpeedProfile(maxSpeedKmh);
+        double speedKmh = profile.speedAt(state.getPercentThroughSection());
+
+        double distanceCoveredKm = speedKmh * (elapsedSeconds / 3600.0);
+        double deltaPercent = distanceCoveredKm / Math.max(0.1, distanceKm);
+        double newPercent = Math.min(1.0, state.getPercentThroughSection() + deltaPercent);
+
+        double lat = state.getLatitude();
+        double lon = state.getLongitude();
+
+        state.updatePosition(speedKmh, newPercent, lat, lon, now);
+
+        if (newPercent >= 0.90 && state.getState() == TrainLifecycleState.RUNNING) {
+            state.setState(TrainLifecycleState.APPROACHING_STATION);
+        }
+    }
+
+    public boolean hasArrivedAtNextStation(TrainRuntimeState state) {
+        return state != null && state.getPercentThroughSection() >= 1.0;
+    }
+}

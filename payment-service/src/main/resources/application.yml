@@ -1,15 +1,15 @@
 server:
-  port: ${SERVER_PORT:4004}
+  port: ${PAYMENT_SERVICE_PORT:${SERVER_PORT:4004}}
 
 spring:
   application:
     name: payment-service
   config:
     import:
-      - "optional:file:.env[.properties]"
       - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/railconnect_payments}
+    url: ${PAYMENT_SERVICE_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/railconnect_payments}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver

@@ -8,4 +8,6 @@ public interface StationService {
     List<StationDto> getAllStations();
     StationDto getStationByCode(String code);
     List<StationDto> searchStationsByCity(String city);
+    StationDto createOrUpdateStation(StationDto dto);
+    List<StationDto> saveStationsBatch(List<StationDto> dtos);
 }

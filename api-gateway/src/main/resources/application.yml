@@ -1,13 +1,13 @@
 server:
-  port: ${SERVER_PORT:4000}
+  port: ${API_GATEWAY_PORT:${SERVER_PORT:4000}}
 
 spring:
   application:
     name: api-gateway
   config:
     import:
-      - "optional:file:.env[.properties]"
       - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
   cloud:
     compatibility-verifier:
       enabled: false
@@ -19,7 +19,7 @@ railconnect:
     secret: ${JWT_SIGNING_SECRET:UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=}
     previous-secret: ${JWT_PREVIOUS_SECRET:}
     secret-version: ${JWT_SECRET_VERSION:v1}
-    expiration-ms: ${JWT_EXPIRATION_MS:900000}
+    expiration-ms: ${JWT_ACCESS_TOKEN_TTL_MS:${JWT_EXPIRATION_MS:3600000}}
 
 management:
   endpoints:

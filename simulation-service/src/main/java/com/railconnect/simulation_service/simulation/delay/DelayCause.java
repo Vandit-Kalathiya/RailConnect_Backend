@@ -1,0 +1,17 @@
+package com.railconnect.simulation_service.simulation.delay;
+
+public enum DelayCause {
+    SIGNAL_DELAY,
+    STATION_CONGESTION,
+    PASSENGER_BOARDING,
+    TRACK_CONGESTION,
+    PRECEDING_TRAIN,
+    PLATFORM_UNAVAILABILITY,
+    JUNCTION_CONFLICT,
+    OPERATIONAL_HOLD,
+    WEATHER,
+    TECHNICAL_ISSUE,
+    CREW_RELATED,
+    PRIORITY_MOVEMENT,
+    CASCADED
+}

@@ -1,18 +1,18 @@
 server:
-  port: ${SERVER_PORT:4001}
+  port: ${USER_SERVICE_PORT:${SERVER_PORT:4001}}
 
 spring:
   application:
     name: user-service
   config:
     import:
-      - "optional:file:.env[.properties]"
       - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
   cloud:
     compatibility-verifier:
       enabled: false
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/railconnect_users}
+    url: ${USER_SERVICE_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/railconnect_users}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
@@ -57,7 +57,7 @@ railconnect:
     secret: ${JWT_SIGNING_SECRET:UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=}
     previous-secret: ${JWT_PREVIOUS_SECRET:}
     secret-version: ${JWT_SECRET_VERSION:v1}
-    access-token-ttl-ms: ${JWT_ACCESS_TOKEN_TTL_MS:900000} # 15 minutes
+    access-token-ttl-ms: ${JWT_ACCESS_TOKEN_TTL_MS:${JWT_EXPIRATION_MS:3600000}} # Default 1 hour (3600000 ms)
     issuer: ${JWT_ISSUER:railconnect-user-service}
   mfa:
     issuer: ${MFA_ISSUER:RailConnect}

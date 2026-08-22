@@ -1,0 +1,202 @@
+[
+  {
+    "id": "77777777-7777-7777-7777-777777770001",
+    "summary": "Signal aspect failure at Vadodara Junction outer signal S-14 causing interlocking hold for approaching trains",
+    "cause": "SIGNAL_DELAY",
+    "sectionCode": "BRC-BH",
+    "stationCode": "BRC",
+    "resolutionApplied": "Held Passenger 59045 at siding for 6 min to grant clear through-line for Priority 1 Rajdhani Express 12951",
+    "delayRecoveredMinutes": 9,
+    "effectivenessScore": 0.96
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770002",
+    "summary": "Platform 2 occupation overrun by 14 minutes due to heavy baggage unloading and passenger congestion at Surat",
+    "cause": "PLATFORM_UNAVAILABILITY",
+    "sectionCode": "ST-BL",
+    "stationCode": "ST",
+    "resolutionApplied": "Dynamically reassigned incoming Vande Bharat Express 20901 to Platform 3",
+    "delayRecoveredMinutes": 14,
+    "effectivenessScore": 0.98
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770003",
+    "summary": "Simultaneous track section request at Ratlam diamond junction between Freight BOXN-9011 and Paschim Express 12925",
+    "cause": "JUNCTION_CONFLICT",
+    "sectionCode": "NAD-RTM",
+    "stationCode": "RTM",
+    "resolutionApplied": "Routed Freight train into loop siding line 4; permitted Superfast Express through mainline on green signal",
+    "delayRecoveredMinutes": 11,
+    "effectivenessScore": 0.94
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770004",
+    "summary": "Track maintenance emergency block on Up fast line between Mathura and Bharatpur requiring speed regulation",
+    "cause": "TECHNICAL_ISSUE",
+    "sectionCode": "MTJ-BTE",
+    "stationCode": "MTJ",
+    "resolutionApplied": "Enforced 30 km/h caution order and staggered following train departures by +4 minutes",
+    "delayRecoveredMinutes": 6,
+    "effectivenessScore": 0.88
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770005",
+    "summary": "Heavy monsoon downpour with track circuit waterlogging at Borivali outer yard",
+    "cause": "WEATHER",
+    "sectionCode": "BVI-MMCT",
+    "stationCode": "BVI",
+    "resolutionApplied": "Regulated speed to 50 km/h; switched trains from slow suburban corridor to fast through corridor",
+    "delayRecoveredMinutes": 8,
+    "effectivenessScore": 0.91
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770006",
+    "summary": "Preceding local passenger train delayed by 18 minutes blocking single block section between Sawai Madhopur and Kota",
+    "cause": "PRECEDING_TRAIN",
+    "sectionCode": "SWM-KOTA",
+    "stationCode": "SWM",
+    "resolutionApplied": "Directed passenger train into Sawai Madhopur loop line for Rajdhani 12953 overtake",
+    "delayRecoveredMinutes": 15,
+    "effectivenessScore": 0.97
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770007",
+    "summary": "Locomotive pantograph inspection required at Kota Junction for Train 12952",
+    "cause": "TECHNICAL_ISSUE",
+    "sectionCode": "KOTA-NAD",
+    "stationCode": "KOTA",
+    "resolutionApplied": "Extended scheduled halt duration from 5 min to 8 min; compensated via 130 km/h cruise profile on straight section",
+    "delayRecoveredMinutes": 5,
+    "effectivenessScore": 0.89
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770008",
+    "summary": "Station throat track congestion during morning peak at Mumbai Central terminus",
+    "cause": "STATION_CONGESTION",
+    "sectionCode": "BVI-MMCT",
+    "stationCode": "MMCT",
+    "resolutionApplied": "Allocated alternate buffer Platform 1 and expedited shunting movement",
+    "delayRecoveredMinutes": 10,
+    "effectivenessScore": 0.93
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770009",
+    "summary": "Loco pilot shift handover delay at Ratlam Junction crew change lobby",
+    "cause": "CREW_RELATED",
+    "sectionCode": "RTM-DHD",
+    "stationCode": "RTM",
+    "resolutionApplied": "Alerted standby relief crew in advance and prepared green departure signal on Platform 4",
+    "delayRecoveredMinutes": 7,
+    "effectivenessScore": 0.90
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770010",
+    "summary": "VIP special train priority movement across Mathura Junction converging lines",
+    "cause": "PRIORITY_MOVEMENT",
+    "sectionCode": "NZM-MTJ",
+    "stationCode": "MTJ",
+    "resolutionApplied": "Held Express 19019 at Mathura Platform 1 for 4 minutes until section clearance verified",
+    "delayRecoveredMinutes": 6,
+    "effectivenessScore": 0.95
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770011",
+    "summary": "Cascaded delay accumulation on Surat - Valsad section due to upstream signal malfunction at Navsari",
+    "cause": "CASCADED",
+    "sectionCode": "ST-BL",
+    "stationCode": "ST",
+    "resolutionApplied": "Applied headway spacing algorithm to maintain 180-second safe gap across 3 following trains",
+    "delayRecoveredMinutes": 12,
+    "effectivenessScore": 0.92
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770012",
+    "summary": "Excessive passenger boarding at New Delhi Platform 1 for festival special movement",
+    "cause": "PASSENGER_BOARDING",
+    "sectionCode": "NDLS-NZM",
+    "stationCode": "NDLS",
+    "resolutionApplied": "Deployed additional RPF crowd marshals and extended dwell by 3 minutes before clearance",
+    "delayRecoveredMinutes": 4,
+    "effectivenessScore": 0.85
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770013",
+    "summary": "Overhead equipment (OHE) voltage fluctuation between Vadodara and Bharuch",
+    "cause": "TECHNICAL_ISSUE",
+    "sectionCode": "BRC-BH",
+    "stationCode": "BRC",
+    "resolutionApplied": "Coast mode authorized across 4 km neutral section; normal notch acceleration resumed past section",
+    "delayRecoveredMinutes": 7,
+    "effectivenessScore": 0.93
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770014",
+    "summary": "Dense fog reducing visibility below 100m on Hazrat Nizamuddin - Mathura corridor",
+    "cause": "WEATHER",
+    "sectionCode": "NZM-MTJ",
+    "stationCode": "NZM",
+    "resolutionApplied": "Activated Fog Pass GPS devices; regulated max speed to 75 km/h with double yellow warning signals",
+    "delayRecoveredMinutes": 8,
+    "effectivenessScore": 0.91
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770015",
+    "summary": "Unscheduled medical emergency halt requested for incoming Shatabdi Express at Borivali",
+    "cause": "OPERATIONAL_HOLD",
+    "sectionCode": "VR-BVI",
+    "stationCode": "BVI",
+    "resolutionApplied": "Assigned Platform 6 with direct ambulance road access; expedited halt to 3 minutes",
+    "delayRecoveredMinutes": 5,
+    "effectivenessScore": 0.97
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770016",
+    "summary": "Multiple train convergence bottleneck at Kota Junction crossover points",
+    "cause": "JUNCTION_CONFLICT",
+    "sectionCode": "KOTA-NAD",
+    "stationCode": "KOTA",
+    "resolutionApplied": "Priority-ranked parallel reception on Platform 1 and 2 avoiding conflicting interlocking paths",
+    "delayRecoveredMinutes": 13,
+    "effectivenessScore": 0.96
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770017",
+    "summary": "Cattle run-over incident on Dahod - Godhra single grade section",
+    "cause": "TECHNICAL_ISSUE",
+    "sectionCode": "DHD-BRC",
+    "stationCode": "DHD",
+    "resolutionApplied": "Conducted 5-minute brake pipe continuity test; cleared section under caution order",
+    "delayRecoveredMinutes": 9,
+    "effectivenessScore": 0.90
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770018",
+    "summary": "Level crossing gate open delay between Vapi and Valsad due to road traffic congestion",
+    "cause": "SIGNAL_DELAY",
+    "sectionCode": "BL-VAPI",
+    "stationCode": "BL",
+    "resolutionApplied": "Held approaching freight train; gave green corridor to Vande Bharat 20902 once interlocked",
+    "delayRecoveredMinutes": 6,
+    "effectivenessScore": 0.94
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770019",
+    "summary": "Late turnaround of Garib Rath rake at Bandra Terminus washing line pit",
+    "cause": "STATION_CONGESTION",
+    "sectionCode": "BVI-BDTS",
+    "stationCode": "BDTS",
+    "resolutionApplied": "Expedited pre-cooling and rake placement on Platform 1; departure delay limited to 4 minutes",
+    "delayRecoveredMinutes": 8,
+    "effectivenessScore": 0.89
+  },
+  {
+    "id": "77777777-7777-7777-7777-777777770020",
+    "summary": "Anand Junction branch line train merge conflict with mainline Shatabdi 12009",
+    "cause": "JUNCTION_CONFLICT",
+    "sectionCode": "BRC-ANND",
+    "stationCode": "ANND",
+    "resolutionApplied": "Held branch MEMU on siding loop; provided through run to Shatabdi Express at 120 km/h",
+    "delayRecoveredMinutes": 7,
+    "effectivenessScore": 0.97
+  }
+]

@@ -1,0 +1,162 @@
+[
+  {
+    "id": "88888888-8888-8888-8888-888888880001",
+    "sourceType": "POLICY",
+    "title": "G&SR Rule 4.12: High-Speed Precedence and Priority Arbitration",
+    "content": "On double and quadruple track corridors (e.g. Delhi-Mumbai Mainline), Priority 1 trains (Rajdhani Express) and Priority 2 trains (Vande Bharat, Shatabdi) must be given absolute precedence over lower priority traffic (Superfast, Express, Passenger, Freight). If a lower priority train is occupying a shared block section, the trailing high-priority train must not be subjected to cautionary or stop aspects; the lower priority train must be looped at the immediate preceding station or siding.",
+    "category": "ARBITRATION_POLICY",
+    "relevanceTags": ["PRIORITY_ARBITRATION", "RAJDHANI_PRECEDENCE", "DISPATCH_RULE"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880002",
+    "sourceType": "POLICY",
+    "title": "G&SR Rule 7.04: Station Siding Overtake Protocol",
+    "content": "When an overtake is scheduled at an intermediate junction (such as Vadodara, Ratlam, or Kota), the preceding train must be received into the designated loop siding at least 6 minutes prior to the estimated arrival time of the overtaking train at the station outer signal. The mainline starter and advanced starter signals must remain clear for the overtaking train.",
+    "category": "OVERTAKE_PROTOCOL",
+    "relevanceTags": ["OVERTAKE", "LOOP_SIDING", "JUNCTION_PRECEDENCE"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880003",
+    "sourceType": "POLICY",
+    "title": "ADR-SIM-04: Deterministic Platform Reassignment Bounds",
+    "content": "In case of platform occupation overruns or unexpected delay accumulation exceeding 10 minutes, the platform manager may reassign the incoming train to an alternate electrified platform with equal or greater length (>650m). The reassignment decision must be published to passenger display boards and STOMP channels at least 5 minutes prior to station entry.",
+    "category": "PLATFORM_MANAGEMENT",
+    "relevanceTags": ["PLATFORM_REASSIGNMENT", "PASSENGER_EXPERIENCE", "DETERMINISTIC_SAFETY"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880004",
+    "sourceType": "POLICY",
+    "title": "Automatic Block Signaling Headway Maintenance",
+    "content": "On automatic block signaling sections, the minimum safe longitudinal headway between successive trains is 120 seconds for passenger traffic and 180 seconds for freight traffic. Dispatchers and AI Autopilot engines must never compress headway below 90 seconds under any circumstance.",
+    "category": "SAFETY_HEADWAY",
+    "relevanceTags": ["HEADWAY_SAFETY", "BLOCK_SPACING", "COLLISION_AVOIDANCE"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880005",
+    "sourceType": "POLICY",
+    "title": "Monsoon & Waterlogging Caution Order SOP",
+    "content": "When water levels on track exceed the rail top by up to 75mm (common during intense Mumbai monsoons between Borivali and Mumbai Central), train speed must be regulated to a maximum of 50 km/h with traction motors in dry ventilation mode. Suburban slow corridor trains should be merged into the fast corridor to prevent gridlock.",
+    "category": "WEATHER_SOP",
+    "relevanceTags": ["MONSOON", "WATERLOGGING", "SPEED_RESTRICTION", "BORIVALI"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880006",
+    "sourceType": "POLICY",
+    "title": "Dense Fog Speed Management & Fog Pass Deployment",
+    "content": "During winter morning dense fog on the Northern Railway network (New Delhi to Mathura), where visibility drops below 100 meters, trains equipped with GPS Fog Pass devices may operate at a maximum speed of 75 km/h. Dispatchers must enforce cautionary aspect headway spacing of +3 minutes.",
+    "category": "WEATHER_SOP",
+    "relevanceTags": ["FOG_SOP", "VISIBILITY", "NEW_DELHI", "MATHURA"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880007",
+    "sourceType": "POLICY",
+    "title": "G&SR 3.38: Signal Overlap and Route Clearance Rules",
+    "content": "A route through a junction interlocking shall not be locked or signaled green for an approaching train until the preceding train has completely cleared the physical fouling mark and the track circuit has been verified clear for a minimum of 180 meters past the home signal.",
+    "category": "INTERLOCKING_SAFETY",
+    "relevanceTags": ["SIGNAL_OVERLAP", "ROUTE_LOCKING", "INTERLOCKING_SAFETY"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880008",
+    "sourceType": "POLICY",
+    "title": "Regenerative Braking Optimization Policy",
+    "content": "Electric locomotives equipped with 3-phase AC traction (WAP-7, WAP-5, WAG-9, Vande Bharat trainsets) must prioritize regenerative dynamic braking down to 10 km/h before applying pneumatic disc brakes. This recovers up to 20% of kinetic energy back into the 25kV OHE catenary.",
+    "category": "ENERGY_POLICY",
+    "relevanceTags": ["ENERGY_OPTIMIZATION", "REGENERATIVE_BRAKING", "SUSTAINABILITY"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880009",
+    "sourceType": "STATION_NOTE",
+    "title": "Vadodara Junction (BRC) Track & Crossover Characteristics",
+    "content": "Platforms 1 and 2 at Vadodara Junction (BRC) have direct straight-through access to the Delhi-Mumbai main line without speed-restricting crossovers (130 km/h throughput). Platform 3 requires traversing a 1:12 turn-out with a mandatory 30 km/h crossover speed limit, adding approximately 3.5 minutes to sectional run time.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["VADODARA", "BRC", "PLATFORM_ACCESS", "CROSSOVER_PENALTY"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880010",
+    "sourceType": "STATION_NOTE",
+    "title": "Borivali (BVI) Fast vs Slow Line Interlocking Quirk",
+    "content": "Borivali (BVI) is the gateway between Western Railway suburban corridors and the national mainline. Platforms 6 and 7 are dedicated to long-distance express and Rajdhani movements. Merging trains from suburban lines to mainline tracks during peak hours (08:00 - 10:30 and 17:30 - 20:30) requires interlocking lock release from Mumbai Central control.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["BORIVALI", "BVI", "SUBURBAN_FAST_LINE", "INTERLOCKING"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880011",
+    "sourceType": "STATION_NOTE",
+    "title": "Ratlam Junction (RTM) Diamond Crossover & Freight Siding Line 4",
+    "content": "Ratlam Junction (RTM) connects the Western Railway broad-gauge trunk route with Central Railway lines. Siding line 4 is fully electrified and accommodates 700m rakes, making it the ideal holding location for goods and freight traffic (such as BOXN-9011) to let high-speed passenger traffic pass without delay.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["RATLAM", "RTM", "FREIGHT_SIDING", "DIAMOND_CROSSOVER"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880012",
+    "sourceType": "STATION_NOTE",
+    "title": "Kota Junction (KOTA) Bypass & High-Speed Curve Geometry",
+    "content": "Kota Junction (KOTA) sits on a gentle curvature with 130 km/h cant deficiency tolerances. Platforms 1 and 2 accommodate simultaneous parallel reception of Up and Down Rajdhani trains without cross-cutting mainline routes.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["KOTA", "PARALLEL_RECEPTION", "HIGH_SPEED_CURVE"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880013",
+    "sourceType": "STATION_NOTE",
+    "title": "Mumbai Central (MMCT) Terminus Throat Track Congestion Pattern",
+    "content": "Mumbai Central (MMCT) terminus throat consists of 4 converging tracks into 8 platform lines. Morning arrival congestion between 07:45 and 09:15 can cause throat locks. Directing incoming trains to buffer Platform 1 reduces empty rake shunting conflicts by 40%.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["MUMBAI_CENTRAL", "MMCT", "TERMINUS_THROAT", "SHUNTING_BUFFER"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880014",
+    "sourceType": "STATION_NOTE",
+    "title": "Mathura Junction (MTJ) 10-Platform Interlocking Hub",
+    "content": "Mathura Junction (MTJ) is a critical triangular junction receiving trains from Agra, Delhi, and Alwar. Platform 1 and 2 are optimized for Delhi-bound express trains. Route conflicts with Agra trains on crossover point 42 require 240-second advance signal arbitration.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["MATHURA", "MTJ", "TRIANGULAR_JUNCTION", "CROSSOVER_42"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880015",
+    "sourceType": "STATION_NOTE",
+    "title": "Surat (ST) High Passenger Density Dwell Characteristics",
+    "content": "Surat station experiences exceptionally heavy passenger boarding and deboarding during evening departures (18:00 - 21:00). Scheduled dwell times under 3 minutes routinely experience 2-3 minute overruns; dispatchers must inject dynamic dwell buffers.",
+    "category": "STATION_PROFILE",
+    "relevanceTags": ["SURAT", "ST", "PASSENGER_DENSITY", "DWELL_BUFFER"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880016",
+    "sourceType": "AI_DECISION",
+    "title": "AI Copilot Case: Autonomous Resolution of Junction J-14 Conflict",
+    "content": "Past situation: Simultaneous arrival of Delayed Superfast 12925 and On-time Rajdhani 12951 at Vadodara outer junction. Decision: AI Autopilot held Train 12925 on outer loop for 5 minutes and routed Train 12951 through Platform 1 on green signal. Outcome: Rajdhani 12951 suffered 0 delay; Superfast recovered 4 minutes downstream; zero cascaded impact.",
+    "category": "HISTORICAL_AI_OUTCOME",
+    "relevanceTags": ["AI_AUTOPILOT", "RAJDHANI_PRECEDENCE", "VADODARA", "HOLD_ACTION"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880017",
+    "sourceType": "AI_DECISION",
+    "title": "AI Copilot Case: Dynamic Platform Reassignment at Surat Platform 2",
+    "content": "Past situation: Platform 2 at Surat blocked by rake with stuck brake cylinder. Incoming Vande Bharat 20901 was 8 km away. Decision: AI Copilot advised reassigning Train 20901 to Platform 3 and dispatched audio/display board alerts. Outcome: Train arrived on Platform 3 on-time; passengers boarded smoothly; 14 minutes of prospective delay avoided.",
+    "category": "HISTORICAL_AI_OUTCOME",
+    "relevanceTags": ["AI_AUTOPILOT", "PLATFORM_REASSIGNMENT", "SURAT", "VANDE_BHARAT"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880018",
+    "sourceType": "AI_DECISION",
+    "title": "AI Copilot Case: Cascaded Headway Dampening on Surat-Borivali Section",
+    "content": "Past situation: Upstream track maintenance caution order caused bunching of 3 passenger trains. Decision: AI Advisor staggered departure clearances from Surat by +3 minutes each, preventing repetitive stop-and-go braking. Outcome: Net energy consumption reduced by 14.8%; zero emergency braking events recorded.",
+    "category": "HISTORICAL_AI_OUTCOME",
+    "relevanceTags": ["HEADWAY_DAMPENING", "ENERGY_SAVING", "STAGGERED_CLEARANCE"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880019",
+    "sourceType": "AI_DECISION",
+    "title": "AI Copilot Case: Freight Loop Insertion for August Kranti Overtake",
+    "content": "Past situation: BOXN-9011 freight train was 12 km ahead of August Kranti Rajdhani 12953 on single bidirectional stretch near Dahod. Decision: Autopilot routed BOXN-9011 into Dahod goods loop 8 minutes prior to Rajdhani approach. Outcome: Rajdhani maintained 130 km/h cruise without yellow signal aspect.",
+    "category": "HISTORICAL_AI_OUTCOME",
+    "relevanceTags": ["FREIGHT_OVERTAKE", "DAHOD", "RAJDHANI_CRUISE", "LOOP_INSERTION"]
+  },
+  {
+    "id": "88888888-8888-8888-8888-888888880020",
+    "sourceType": "AI_DECISION",
+    "title": "AI Copilot Case: Fog Speed Profile Adaptation Mathura Corridor",
+    "content": "Past situation: Visibility dropped to 80 meters due to winter fog between Nizamuddin and Mathura. Decision: AI Advisor suggested smooth speed capping at 75 km/h with 4-minute headway intervals. Outcome: Prevented all signal overshoot occurrences; on-time punctuality maintained at 87%.",
+    "category": "HISTORICAL_AI_OUTCOME",
+    "relevanceTags": ["FOG_ADAPTATION", "MATHURA", "SPEED_CAPPING", "SAFETY_FIRST"]
+  }
+]

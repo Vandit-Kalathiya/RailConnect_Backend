@@ -1,15 +1,15 @@
 server:
-  port: ${SERVER_PORT:4003}
+  port: ${BOOKING_SERVICE_PORT:${SERVER_PORT:4003}}
 
 spring:
   application:
     name: booking-service
   config:
     import:
-      - "optional:file:.env[.properties]"
       - "optional:file:../.env[.properties]"
+      - "optional:file:.env[.properties]"
   datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5432/railconnect_bookings}
+    url: ${BOOKING_SERVICE_DB_URL:${DB_URL:jdbc:postgresql://localhost:5432/railconnect_bookings}}
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver

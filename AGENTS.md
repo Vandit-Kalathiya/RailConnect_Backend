@@ -1,9 +1,25 @@
 # AGENTS.md
 
 ## Project Overview
-RailConnect is a distributed railway reservation and transit management platform. This repository (`backend`) contains the backend microservices architecture consisting of 8 independently scaffolded Spring Boot services (API Gateway, User, Train Catalog, Booking, Payment, Notification, Feedback, and Insight).
+RailConnect is an enterprise distributed railway reservation, operations, and real-time transit simulation platform. This repository (`backend`) contains the backend microservices architecture consisting of 9 independently scaffolded Spring Boot services (API Gateway, User, Train Catalog, Booking, Payment, Notification, Feedback, Insight, and Simulation).
 
-> **Current State:** The repository is in early scaffolding state (Spring Boot 4.1.0, Java 25). Each service is structured as a standalone Maven project without a root aggregate POM.
+> **Current State:** Spring Boot 4.1.0, Java 25. Microservices can be run independently as Maven projects or orchestrated via Docker Compose.
+
+---
+
+## Service Catalogue
+
+| Service | Port | Database / Schema | Purpose |
+| :--- | :--- | :--- | :--- |
+| **api-gateway** | 4000 | — | Unified API gateway, routing, rate limiting |
+| **user-service** | 4001 | `railconnect_users` | Authentication, JWT, MFA, profile management |
+| **train-catalog-service** | 4002 | `railconnect_train_catalogs` | Static train routes, schedules, stations, and seat pricing |
+| **booking-service** | 4003 | `railconnect_bookings` | PNR reservations, ticket lifecycle, RAC/WL queues |
+| **payment-service** | 4004 | `railconnect_payments` | Payment processing, Stripe/Razorpay webhooks, refunds |
+| **notification-service** | 4005 | `railconnect_notifications` | Email, SMS, Web Push, Kafka event consumer |
+| **feedback-service** | 4006 | `railconnect_feedbacks` | Ratings, reviews, sentiment analysis |
+| **insight-service** | 4007 | `railconnect_insights` | BI analytics, demand forecasting, ML models |
+| **simulation-service** | 4008 | `railconnect_simulations` | Real-time railway operations, train generation, dispatching, AI Copilot, RAG, WebSockets |
 
 ---
 
@@ -15,90 +31,64 @@ RailConnect is a distributed railway reservation and transit management platform
 - **Docker:** Docker engine with Docker Compose
 
 ### Infrastructure & Containerization
-  - **Root Docker Compose:** `docker-compose.yaml` provides unified single-file orchestration for infrastructure (PostgreSQL, Redis, Kafka, Elasticsearch), all 8 microservices, and the full Observability Stack (Prometheus, Grafana, Alertmanager, Kafka UI, Zipkin, Loki, Promtail, Exporters).
-  - **Per-Service Dockerfile:** Every microservice includes a dedicated `Dockerfile` for containerization on Java 25.
-  - **Postgres Initialization:** `docker/pgsql/init.sql` initializes isolated schemas/databases for all services.
+- **Root Docker Compose:** `docker-compose.yaml` provides unified orchestration for core infrastructure (PostgreSQL, Redis, Kafka, Elasticsearch, InfluxDB, Qdrant), all 9 microservices, and Observability (Prometheus, Grafana, Kafka UI).
+- **Per-Service Dockerfile:** Every microservice includes a dedicated `Dockerfile` for containerization on Java 25.
+- **Postgres Initialization:** `docker/pgsql/init.sql` initializes isolated databases for all 9 services.
 
-To start the entire platform:
+To start the infrastructure:
 ```bash
 docker compose up -d
 ```
 
-### Running Services
-Because there is no parent `pom.xml`, each service must be run independently from its respective folder or targeted via `-f`:
+### Running Services Locally
+Because there is no parent `pom.xml`, each service must be run independently:
 
 ```bash
-# Navigate to specific service
-cd user-service
-./mvnw spring-boot:run
+# Running simulation-service
+mvn -f simulation-service/pom.xml spring-boot:run
 
-# Or run from backend root
+# Running other services
 mvn -f user-service/pom.xml spring-boot:run
+mvn -f train-catalog-service/pom.xml spring-boot:run
 ```
-
-*Note on Startup Order:* Discovery (Eureka) and Config Server modules are not yet scaffolded. When added, start Config Server and Discovery Server before dependent business services.
 
 ---
 
-## Build Commands
+## Build & Test Commands
 
-Build individual services using Maven or the bundled wrapper:
+Build individual services using Maven:
 
 ```bash
-# From service directory
-./mvnw clean package
+# Package specific module
+mvn -f simulation-service/pom.xml clean package
 
-# From backend root targeting a specific module
-mvn -f api-gateway/pom.xml clean package
-mvn -f booking-service/pom.xml clean package
-mvn -f feedback-service/pom.xml clean package
-mvn -f insight-service/pom.xml clean package
-mvn -f notification-service/pom.xml clean package
-mvn -f payment-service/pom.xml clean package
-mvn -f train-catalog-service/pom.xml clean package
-mvn -f user-service/pom.xml clean package
+# Run tests
+mvn -f simulation-service/pom.xml test
+
+# Run a specific test class
+mvn -f simulation-service/pom.xml test -Dtest=SimulationEngineIntegrationTest
 ```
 
 To compile all modules from PowerShell:
 ```powershell
-Get-ChildItem -Directory -Exclude ".idea","docker" | ForEach-Object { mvn -f "$($_.FullName)/pom.xml" compile }
+Get-ChildItem -Directory -Exclude ".idea","docker","observability" | ForEach-Object { mvn -f "$($_.FullName)/pom.xml" compile }
 ```
 
 ---
 
-## Test Commands
+## Simulation Service Architecture Highlights
 
-### Run Full Test Suite per Service
-```bash
-# From service directory
-./mvnw test
-
-# From backend root
-mvn -f user-service/pom.xml test
-```
-
-### Run a Single Test Class
-```bash
-mvn -f user-service/pom.xml test -Dtest=UserServiceApplicationTests
-```
-
-### Run a Single Test Method
-```bash
-mvn -f user-service/pom.xml test -Dtest=UserServiceApplicationTests#contextLoads
-```
-
----
-
-## Lint / Format Commands
-- **Status:** Not configured. No Checkstyle, Spotless, or EditorConfig plugins are currently declared in the `pom.xml` files.
-
----
-
-## Code Style & Architecture Conventions
-- **Framework & Runtime:** Java 25, Spring Boot 4.1.0.
-- **Boilerplate Reduction:** Lombok (`org.projectlombok:lombok`) configured as annotation processor in compiler plugins across all modules.
-- **Service Isolation:** Services do not currently share a `common`/`shared` library module; each service defines its own domain and test dependencies.
-- **API Gateway Note:** `api-gateway` is currently configured with `spring-boot-starter-webmvc`. If migrating to reactive Spring Cloud Gateway, WebFlux starter and gateway routing conventions will apply specifically to that module.
+The `simulation-service` (port 4008) is the core operational engine of RailConnect:
+- **Domain State Machine:** 17-state lifecycle transition model (`TrainLifecycleState`).
+- **Graph Pathfinding:** `RailwayNetworkGraph` with Dijkstra shortest-path pathfinding and topology validation.
+- **Train Generation Engine:** Rolling horizon generation (`ON`, `OFF`, `DRY_RUN` preview), coach composition rules, reproducible seat generation, and priority-ordered conflict resolution.
+- **Simulation Clock:** Virtual time acceleration (1.0x to 60.0x), pause, resume, reset, and smooth scaling.
+- **Physics-Based Position Engine:** Speed profiles (15% acceleration, 70% cruise, 15% deceleration), GPS coordinate interpolation.
+- **Dispatch Engine & Command Bus:** Sealed `Command` bus with optimistic locking, `JunctionArbiter`, `HeadwayValidator`, and `DelayEngine` with parent-child cascaded delay propagation.
+- **Event Backbone & Time-Series:** Kafka publishing (`simulation.train.state`, `simulation.delay.event`, `simulation.dispatch.decision`, `simulation.clock.tick`), InfluxDB high-frequency telemetry points, STOMP/WebSocket broadcasting.
+- **Semantic Memory & AI Copilot:** Qdrant dense vector store, `DispatchRAGService`, `AIDispatchAdvisor`, **Deterministic Safety Validator** (enforcing *"AI Never Bypasses Determinism"* by blocking priority inversions), and severity-based Autopilot routing.
+- **Passenger Experience:** Live Station Display Boards (Arrivals/Departures with real-time delays & platform assignments), passenger disruption alerts, and dynamic seat inventory & occupancy summaries.
+- **Operations Analytics:** On-Time Performance (OTP) breakdowns, physics-based energy estimation (traction + 20% regenerative braking recovery + SEC + CO2 saved), post-mortem bottleneck analysis, and multi-scenario comparison deltas.
 
 ---
 
@@ -106,40 +96,25 @@ mvn -f user-service/pom.xml test -Dtest=UserServiceApplicationTests#contextLoads
 
 ```
 backend/
-├── api-gateway/              # Entry point / routing service
-├── booking-service/          # Ticket reservations and booking workflows
-├── feedback-service/         # Customer reviews and ratings
-├── insight-service/          # Analytics and AI recommendations
-├── notification-service/     # Email/SMS/Push notifications
-├── payment-service/          # Payment processing and gateway integrations
-├── train-catalog-service/    # Train schedules, routes, and seat availability
-├── user-service/             # User authentication and profile management
+├── api-gateway/              # Port 4000: Entry point & routing
+├── booking-service/          # Port 4003: Ticket reservations & PNR
+├── feedback-service/         # Port 4006: Customer reviews & ratings
+├── insight-service/          # Port 4007: Analytics & demand models
+├── notification-service/     # Port 4005: Email/SMS/Push alerts
+├── payment-service/          # Port 4004: Payment gateway integrations
+├── simulation-service/       # Port 4008: Real-time simulation, generation, AI Copilot, dispatch
+├── train-catalog-service/    # Port 4002: Schedules, routes, catalog
+├── user-service/             # Port 4001: Auth, MFA, profiles
 ├── docker/
 │   └── pgsql/
-│       └── init.sql          # PostgreSQL initialization script
+│       └── init.sql          # Multi-database PostgreSQL initialization
+├── observability/            # Prometheus, Grafana dashboards, Alertmanager
 └── docker-compose.yaml       # Backend-wide infrastructure compose file
 ```
 
 ---
 
-## Git Workflow & CI/CD
-- **Branching / Commits / PRs:** PRs to `main` run isolated builds, tests, and security scans for changed paths only. Merges to `main` and release tags (`v*.*.*`) build and publish multi-stage Docker images to Docker Hub.
-- **CI Pipelines:** GitHub Actions workflows in `.github/workflows/` (`ci.yml`, `reusable-build-service.yml`, `reusable-security-scan.yml`).
-
-
----
-
 ## Security & Safety Notes
-- **Database Migrations:** When Flyway/Liquibase migration scripts are added, never modify applied migration files (`V*.sql`). Always create new versioned migration files for schema changes.
-- **Secrets & Credentials:** Do not commit `.env` files, production database passwords, JWT secrets, or third-party API keys into version control. Use environment variable substitution in `application.properties` / `application.yml`.
-- **Local Compose Isolation:** `spring-boot-docker-compose` is declared as an optional runtime dependency in each service. Avoid running multiple services simultaneously on default Postgres ports (`5432`) without custom port mappings.
-
----
-
-## RailConnect Gotchas & Service Divergence
-
-- **Poly-folder Structure:** There is no root `pom.xml`. Commands cannot be run with a simple root `mvn test` across all services unless an aggregator `pom.xml` is introduced or a batch script is used.
-- **Future Nested `AGENTS.md` Recommendations:**
-  - `insight-service/AGENTS.md`: For Spring AI provider configurations, LLM API keys, model prompt templates, and vector store dependencies.
-  - `api-gateway/AGENTS.md`: For routing rules, rate limiting filters, and WebFlux/reactive configuration once Spring Cloud Gateway is wired.
-  - `payment-service/AGENTS.md`: For payment gateway sandbox configurations, webhook handlers, and idempotency guarantees.
+- **Deterministic AI Safety:** AI dispatch recommendations are strictly advisory and MUST pass through `DeterministicSafetyValidator` before execution.
+- **Database Migrations:** Never modify applied Flyway migration scripts (`V1`–`V4`). Add new `V5__*.sql` for future schema enhancements.
+- **Credentials:** Use environment variables for secrets (`application.properties` parameterization).

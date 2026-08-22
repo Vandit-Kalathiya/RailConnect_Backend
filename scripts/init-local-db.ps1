@@ -52,7 +52,8 @@ $databases = @(
     "railconnect_payments",
     "railconnect_notifications",
     "railconnect_feedbacks",
-    "railconnect_insights"
+    "railconnect_insights",
+    "railconnect_simulations"
 )
 
 foreach ($db in $databases) {

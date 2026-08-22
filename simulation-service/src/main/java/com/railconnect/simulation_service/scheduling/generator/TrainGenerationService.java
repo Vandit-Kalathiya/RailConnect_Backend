@@ -1,0 +1,150 @@
+package com.railconnect.simulation_service.scheduling.generator;
+
+import com.railconnect.simulation_service.client.MasterCatalogService;
+import com.railconnect.simulation_service.client.dto.StationCatalogDto;
+import com.railconnect.simulation_service.client.dto.TrainCatalogDto;
+import com.railconnect.simulation_service.domain.network.RailwayNetworkGraph;
+import com.railconnect.simulation_service.domain.train.ScheduleStop;
+import com.railconnect.simulation_service.domain.train.TrainLifecycleState;
+import com.railconnect.simulation_service.domain.train.TrainOperation;
+import com.railconnect.simulation_service.infrastructure.persistence.repository.GenerationRunRepository;
+import com.railconnect.simulation_service.infrastructure.persistence.repository.ScheduleStopRepository;
+import com.railconnect.simulation_service.infrastructure.persistence.repository.TrainOperationRepository;
+import com.railconnect.simulation_service.scheduling.conflict.Conflict;
+import com.railconnect.simulation_service.scheduling.conflict.ConflictResolver;
+import com.railconnect.simulation_service.scheduling.conflict.ConflictValidator;
+import com.railconnect.simulation_service.scheduling.conflict.ResolutionResult;
+import com.railconnect.simulation_service.scheduling.run.GenerationRun;
+import com.railconnect.simulation_service.scheduling.timetable.Timetable;
+import com.railconnect.simulation_service.scheduling.timetable.TimetableCalculator;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.LocalDate;
+import java.util.List;
+import java.util.UUID;
+
+@Service
+@RequiredArgsConstructor
+@Slf4j
+public class TrainGenerationService {
+
+    private final GenerationHorizonCalculator horizonCalculator;
+    private final MasterCatalogService masterCatalogService;
+    private final TrainOperationRepository operationRepository;
+    private final ScheduleStopRepository scheduleStopRepository;
+    private final GenerationRunRepository runRepository;
+
+    private final RouteGenerator routeGenerator;
+    private final TimetableCalculator timetableCalculator;
+    private final ConflictValidator conflictValidator;
+    private final ConflictResolver conflictResolver;
+
+    @Transactional
+    public GenerationRun runGeneration(UUID simulationId, int horizonDays, GenerationMode mode, long seed) {
+        log.info("Starting train generation job: simulationId={}, horizonDays={}, mode={}, seed={}",
+                simulationId, horizonDays, mode, seed);
+
+        GenerationRun run = GenerationRun.start(simulationId, mode, seed);
+        run = runRepository.save(run);
+
+        if (mode == GenerationMode.OFF) {
+            run.complete("Generation mode is OFF. No operations generated.");
+            return runRepository.save(run);
+        }
+
+        try {
+            List<StationCatalogDto> stations = masterCatalogService.getAllStations();
+            List<TrainCatalogDto> activeTrains = masterCatalogService.getAllTrains();
+            RailwayNetworkGraph networkGraph = RailwayNetworkGraph.buildFromCatalog(stations, activeTrains);
+
+            DateRange horizon = horizonCalculator.calculateHorizon(LocalDate.now(), horizonDays);
+
+            for (LocalDate date : horizon.toDatesList()) {
+                String dayOfWeek = date.getDayOfWeek().name().substring(0, 3).toUpperCase();
+
+                for (TrainCatalogDto train : activeTrains) {
+                    if (train.getRunsOnDays() != null && !train.getRunsOnDays().toUpperCase().contains(dayOfWeek)) {
+                        continue;
+                    }
+
+                    // Idempotency guard: skip if operation already exists
+                    if (operationRepository.existsByTrainIdAndJourneyDateAndSimulationId(train.getId(), date, simulationId)) {
+                        run.incrementSkipped();
+                        continue;
+                    }
+
+                    int priority = 3;
+                    CandidateOperation candidate = new CandidateOperation(
+                            train,
+                            date,
+                            simulationId,
+                            priority,
+                            null
+                    );
+
+                    try {
+                        Route route = routeGenerator.resolveRoute(candidate, networkGraph);
+                        UUID operationId = UUID.randomUUID();
+
+                        Timetable timetable = timetableCalculator.calculate(operationId, route, date);
+                        List<Conflict> conflicts = conflictValidator.validate(candidate, timetable, route);
+
+                        if (!conflicts.isEmpty()) {
+                            ResolutionResult resolution = conflictResolver.resolve(candidate, timetable, route, conflicts);
+                            if (resolution.rejected()) {
+                                log.warn("Rejected generation candidate train={}, date={}, reason={}",
+                                        train.getTrainNumber(), date, resolution.rejectionReason());
+                                run.incrementRejected();
+                                continue;
+                            }
+                            timetable = resolution.timetable();
+                        }
+
+                        if (mode == GenerationMode.DRY_RUN) {
+                            run.incrementGenerated();
+                            continue;
+                        }
+
+                        // Persist train operation and operational schedule stops
+                        TrainOperation operation = TrainOperation.builder()
+                                .id(operationId)
+                                .trainId(train.getId())
+                                .trainNumber(train.getTrainNumber())
+                                .trainName(train.getTrainName())
+                                .trainType(train.getTrainType())
+                                .sourceStationCode(train.getSourceStationCode())
+                                .destinationStationCode(train.getDestinationStationCode())
+                                .currentStationCode(train.getSourceStationCode())
+                                .journeyDate(date)
+                                .simulationId(simulationId)
+                                .state(TrainLifecycleState.SCHEDULED)
+                                .currentPriority(priority)
+                                .scheduledDepartureTime(timetable.departureTime())
+                                .scheduledArrivalTime(timetable.arrivalTime())
+                                .delayMinutes(0)
+                                .build();
+
+                        operationRepository.save(operation);
+                        scheduleStopRepository.saveAll(timetable.stops());
+
+                        run.incrementGenerated();
+                    } catch (Exception e) {
+                        log.error("Failed to generate operation for train={}, date={}: {}", train.getTrainNumber(), date, e.getMessage(), e);
+                        run.incrementFailed();
+                    }
+                }
+            }
+
+            run.complete(String.format("Successfully completed generation: %d generated, %d skipped, %d rejected, %d failed",
+                    run.getGeneratedCount(), run.getSkippedCount(), run.getRejectedCount(), run.getFailedCount()));
+        } catch (Exception e) {
+            log.error("Fatal error during train generation: {}", e.getMessage(), e);
+            run.fail("Fatal generation error: " + e.getMessage());
+        }
+
+        return runRepository.save(run);
+    }
+}

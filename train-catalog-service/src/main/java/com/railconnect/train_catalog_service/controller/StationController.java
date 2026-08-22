@@ -4,9 +4,12 @@ import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.train_catalog_service.dto.StationDto;
 import com.railconnect.train_catalog_service.service.StationService;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -40,5 +43,23 @@ public class StationController {
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         StationDto dto = stationService.getStationByCode(code);
         return ResponseEntity.ok(ApiResponse.success(dto, "Station retrieved successfully", correlationId));
+    }
+
+    @PostMapping
+    public ResponseEntity<ApiResponse<StationDto>> createStation(
+            @RequestBody StationDto stationDto,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        StationDto created = stationService.createOrUpdateStation(stationDto);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(created, "Station created/updated successfully", correlationId));
+    }
+
+    @PostMapping("/batch")
+    public ResponseEntity<ApiResponse<List<StationDto>>> createStationsBatch(
+            @RequestBody List<StationDto> stationDtos,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        List<StationDto> createdList = stationService.saveStationsBatch(stationDtos);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(createdList, "Stations batch processed successfully", correlationId));
     }
 }

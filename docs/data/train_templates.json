@@ -1,0 +1,82 @@
+[
+  {
+    "id": "55555555-5555-5555-5555-555555550001",
+    "name": "LHB_RAJDHANI_21C",
+    "coachCompositionRule": "EOG:1,FIRST_AC:2,SECOND_AC:5,THIRD_AC:11,PANTRY_CAR:1,EOG:1",
+    "avgSpeedKmh": 95.0,
+    "maxSpeedKmh": 130.0,
+    "typicalHaltDurationSeconds": 300,
+    "defaultPriority": 1,
+    "operatingPattern": "DAILY"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550002",
+    "name": "VANDE_BHARAT_16C",
+    "coachCompositionRule": "EXECUTIVE_CHAIR_CAR:2,AC_CHAIR_CAR:14",
+    "avgSpeedKmh": 110.0,
+    "maxSpeedKmh": 160.0,
+    "typicalHaltDurationSeconds": 180,
+    "defaultPriority": 2,
+    "operatingPattern": "DAILY_EXCEPT_THU"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550003",
+    "name": "LHB_SHATABDI_16C",
+    "coachCompositionRule": "EOG:1,EXECUTIVE_CHAIR_CAR:2,AC_CHAIR_CAR:12,EOG:1",
+    "avgSpeedKmh": 90.0,
+    "maxSpeedKmh": 130.0,
+    "typicalHaltDurationSeconds": 180,
+    "defaultPriority": 2,
+    "operatingPattern": "DAILY_EXCEPT_SUN"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550004",
+    "name": "LHB_SUPERFAST_22C",
+    "coachCompositionRule": "EOG:1,GENERAL:4,SLEEPER:8,THIRD_AC:6,SECOND_AC:2,EOG:1",
+    "avgSpeedKmh": 75.0,
+    "maxSpeedKmh": 110.0,
+    "typicalHaltDurationSeconds": 300,
+    "defaultPriority": 3,
+    "operatingPattern": "DAILY"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550005",
+    "name": "LHB_GARIB_RATH_18C",
+    "coachCompositionRule": "EOG:1,THIRD_AC:16,EOG:1",
+    "avgSpeedKmh": 75.0,
+    "maxSpeedKmh": 130.0,
+    "typicalHaltDurationSeconds": 240,
+    "defaultPriority": 3,
+    "operatingPattern": "TRI_WEEKLY"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550006",
+    "name": "ICF_EXPRESS_22C",
+    "coachCompositionRule": "SLR:1,GENERAL:4,SLEEPER:10,THIRD_AC:4,SECOND_AC:2,SLR:1",
+    "avgSpeedKmh": 60.0,
+    "maxSpeedKmh": 100.0,
+    "typicalHaltDurationSeconds": 300,
+    "defaultPriority": 4,
+    "operatingPattern": "DAILY"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550007",
+    "name": "MEMU_PASSENGER_12C",
+    "coachCompositionRule": "GENERAL:12",
+    "avgSpeedKmh": 45.0,
+    "maxSpeedKmh": 80.0,
+    "typicalHaltDurationSeconds": 120,
+    "defaultPriority": 5,
+    "operatingPattern": "DAILY"
+  },
+  {
+    "id": "55555555-5555-5555-5555-555555550008",
+    "name": "DFCC_CONTAINER_FREIGHT",
+    "coachCompositionRule": "GENERAL:45",
+    "avgSpeedKmh": 65.0,
+    "maxSpeedKmh": 100.0,
+    "typicalHaltDurationSeconds": 0,
+    "defaultPriority": 6,
+    "operatingPattern": "ON_DEMAND"
+  }
+]

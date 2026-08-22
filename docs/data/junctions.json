@@ -1,0 +1,58 @@
+[
+  {
+    "id": "33333333-3333-3333-3333-333333330001",
+    "name": "Vadodara Main Junction (BRC-JN)",
+    "stationCode": "BRC",
+    "maxConcurrentTrains": 4,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330002",
+    "name": "Ratlam Interlocking Junction (RTM-JN)",
+    "stationCode": "RTM",
+    "maxConcurrentTrains": 3,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330003",
+    "name": "Kota Bypass Junction (KOTA-JN)",
+    "stationCode": "KOTA",
+    "maxConcurrentTrains": 3,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330004",
+    "name": "Mathura Central Crossover (MTJ-JN)",
+    "stationCode": "MTJ",
+    "maxConcurrentTrains": 4,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330005",
+    "name": "Borivali Fast Line Junction (BVI-JN)",
+    "stationCode": "BVI",
+    "maxConcurrentTrains": 4,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330006",
+    "name": "Nagda Triangular Junction (NAD-JN)",
+    "stationCode": "NAD",
+    "maxConcurrentTrains": 3,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330007",
+    "name": "Anand Junction Bypass (ANND-JN)",
+    "stationCode": "ANND",
+    "maxConcurrentTrains": 2,
+    "active": true
+  },
+  {
+    "id": "33333333-3333-3333-3333-333333330008",
+    "name": "Bharuch Narmada Bridge Junction (BH-JN)",
+    "stationCode": "BH",
+    "maxConcurrentTrains": 2,
+    "active": true
+  }
+]
