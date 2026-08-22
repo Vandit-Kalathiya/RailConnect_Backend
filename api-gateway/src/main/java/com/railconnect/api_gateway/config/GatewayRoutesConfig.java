@@ -33,6 +33,9 @@ public class GatewayRoutesConfig {
     @Value("${INSIGHT_SERVICE_URL:http://localhost:4007}")
     private String insightServiceUrl;
 
+    @Value("${SIMULATION_SERVICE_URL:http://localhost:4008}")
+    private String simulationServiceUrl;
+
     public GatewayRoutesConfig(AuthenticationFilter authenticationFilter) {
         this.authenticationFilter = authenticationFilter;
     }
@@ -72,12 +75,21 @@ public class GatewayRoutesConfig {
                 // Notification Service - Protected REST API
                 .route("notification-service-route", r -> r
                         .path("/api/v1/notifications/**")
-                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
+                        .filters(f -> f
+                                .filter(authenticationFilter.apply(new AuthenticationFilter.Config()))
+                                // Deduplicate any CORS headers added by the downstream service
+                                .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
                         .uri(notificationServiceUrl))
 
                 // Notification Service - Real-Time WebSocket & STOMP Broker
+                // RemoveRequestHeader=Origin: strips the browser Origin before proxying so the
+                // notification-service WebSocket does NOT add its own CORS header. The Gateway's
+                // CorsWebFilter is the sole authority for Access-Control-Allow-Origin.
                 .route("notification-websocket-route", r -> r
                         .path("/ws-notify/**", "/ws-notify")
+                        .filters(f -> f
+                                .removeRequestHeader("Origin")
+                                .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
                         .uri(notificationServiceUrl))
 
                 // Feedback Service - Protected
@@ -91,6 +103,21 @@ public class GatewayRoutesConfig {
                         .path("/api/v1/ai/**")
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(insightServiceUrl))
+
+                // Simulation Service - Public / Operations & Passenger Experience
+                .route("simulation-service-route", r -> r
+                        .path("/api/v1/simulation/**", "/api/v1/dispatch/**", "/api/v1/copilot/**",
+                              "/api/v1/analytics/**", "/api/v1/passenger/**")
+                        .uri(simulationServiceUrl))
+
+                // Simulation Service - Real-Time WebSocket & Telemetry Broker
+                // Same pattern: strip Origin so simulation-service WebSocket doesn't double-set CORS
+                .route("simulation-websocket-route", r -> r
+                        .path("/ws/simulation/**", "/ws/simulation")
+                        .filters(f -> f
+                                .removeRequestHeader("Origin")
+                                .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
+                        .uri(simulationServiceUrl))
 
                 .build();
     }

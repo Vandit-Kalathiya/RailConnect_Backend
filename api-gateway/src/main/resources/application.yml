@@ -13,6 +13,13 @@ spring:
       enabled: false
     refresh:
       enabled: false
+    gateway:
+      # When a request passes through the Gateway AND the downstream service both set CORS headers,
+      # we end up with duplicate Access-Control-* headers. DedupeResponseHeader removes the
+      # duplicates, keeping the first value (the one set by our CorsWebFilter) and discarding
+      # any copy that the downstream service's own CORS config may have added.
+      default-filters:
+        - DedupeResponseHeader=Access-Control-Allow-Origin Access-Control-Allow-Credentials Access-Control-Allow-Headers Access-Control-Allow-Methods Access-Control-Expose-Headers Access-Control-Max-Age, RETAIN_FIRST
 
 railconnect:
   jwt:

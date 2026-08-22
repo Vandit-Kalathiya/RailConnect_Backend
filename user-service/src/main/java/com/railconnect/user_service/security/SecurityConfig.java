@@ -46,13 +46,17 @@ public class SecurityConfig {
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         http
                 .csrf(AbstractHttpConfigurer::disable)
+                // CORS is handled exclusively by the API Gateway's CorsWebFilter.
+                // Disabling it here prevents downstream services from emitting their own
+                // Access-Control-* headers which would duplicate the Gateway's headers.
                 .cors(AbstractHttpConfigurer::disable)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authenticationProvider(authenticationProvider())
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers("/api/v1/auth/**").permitAll()
                         .requestMatchers("/actuator/**").permitAll()
-                        .requestMatchers("/api/v1/users/**").permitAll() // Internal calls or filtered by Gateway
+                        .requestMatchers("/api/v1/users/**").permitAll() // Internal calls filtered by Gateway
                         .anyRequest().authenticated()
                 );
 
