@@ -6,16 +6,16 @@ services:
   #   image: postgres:16-alpine
   #   container_name: railconnect-postgres
   #   environment:
-  #     POSTGRES_USER: postgres
-  #     POSTGRES_PASSWORD: password
-  #     POSTGRES_DB: postgres
+  #     POSTGRES_USER: ${POSTGRES_USER}
+  #     POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+  #     POSTGRES_DB: ${POSTGRES_DB}
   #   ports:
   #     - "5432:5432"
   #   volumes:
   #     - ./docker/pgsql/init.sql:/docker-entrypoint-initdb.d/init.sql
   #     - postgres_data:/var/lib/postgresql/data
   #   healthcheck:
-  #     test: ["CMD-SHELL", "pg_isready -U postgres"]
+  #     test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER}"]
   #     interval: 5s
   #     timeout: 5s
   #     retries: 5
@@ -60,7 +60,7 @@ services:
       KAFKA_INTER_BROKER_LISTENER_NAME: 'PLAINTEXT'
       KAFKA_CONTROLLER_LISTENER_NAMES: 'CONTROLLER'
       KAFKA_LOG_DIRS: '/var/lib/kafka/data'
-      CLUSTER_ID: 'MkU3OEVBNTcwNTJENDM2Qk'
+      CLUSTER_ID: ${KAFKA_CLUSTER_ID}
       KAFKA_AUTO_CREATE_TOPICS_ENABLE: 'true'
     volumes:
       - kafka_data:/var/lib/kafka/data
@@ -276,17 +276,22 @@ services:
   #   ports:
   #     - "4008:4008"
   #   environment:
-  #     SERVER_PORT: 4008
-  #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_simulations
+  #     SERVER_PORT: ${SIMULATION_SERVICE_PORT}
+  #     SPRING_DATASOURCE_URL: ${SIMULATION_SERVICE_DB_URL}
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
-  #     INFLUXDB_URL: http://influxdb:8086
-  #     INFLUXDB_TOKEN: railconnect-token
-  #     INFLUXDB_ORG: railconnect
-  #     INFLUXDB_BUCKET: railconnect_telemetry
-  #     INFLUXDB_ENABLED: "true"
-  #     QDRANT_HOST: qdrant
-  #     QDRANT_PORT: 6334
+  #     INFLUXDB_URL: ${INFLUXDB_URL}
+  #     INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
+  #     INFLUXDB_ORG: ${INFLUXDB_ORG}
+  #     INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+  #     INFLUXDB_ENABLED: ${INFLUXDB_ENABLED}
+  #     QDRANT_HOST: ${QDRANT_HOST}
+  #     QDRANT_PORT: ${QDRANT_GRPC_PORT}
+  #     TRAIN_CATALOG_SERVICE_URL: ${TRAIN_CATALOG_SERVICE_URL}
+  #     INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL}
+  #     INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+  #     INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME}
+  #     BOOTSTRAP_MASTER_KEY: ${BOOTSTRAP_MASTER_KEY}
   #   depends_on:
   #     - kafka
   #     - redis
@@ -304,11 +309,11 @@ services:
       - "8086:8086"
     environment:
       - DOCKER_INFLUXDB_INIT_MODE=setup
-      - DOCKER_INFLUXDB_INIT_USERNAME=admin
-      - DOCKER_INFLUXDB_INIT_PASSWORD=railconnect_admin_pass
-      - DOCKER_INFLUXDB_INIT_ORG=railconnect
-      - DOCKER_INFLUXDB_INIT_BUCKET=railconnect_telemetry
-      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=railconnect-token
+      - DOCKER_INFLUXDB_INIT_USERNAME=${GRAFANA_ADMIN_USER}
+      - DOCKER_INFLUXDB_INIT_PASSWORD=${GRAFANA_ADMIN_PASSWORD}
+      - DOCKER_INFLUXDB_INIT_ORG=${INFLUXDB_ORG}
+      - DOCKER_INFLUXDB_INIT_BUCKET=${INFLUXDB_BUCKET}
+      - DOCKER_INFLUXDB_INIT_ADMIN_TOKEN=${INFLUXDB_TOKEN}
     volumes:
       - influxdb_data:/var/lib/influxdb2
     networks:
@@ -365,8 +370,8 @@ services:
     ports:
       - "3000:3000"
     environment:
-      GF_SECURITY_ADMIN_USER: admin
-      GF_SECURITY_ADMIN_PASSWORD: railconnect_admin_pass
+      GF_SECURITY_ADMIN_USER: ${GRAFANA_ADMIN_USER}
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD}
       GF_USERS_ALLOW_SIGN_UP: "false"
       GF_SERVER_ROOT_URL: http://localhost:3000
     volumes:
@@ -431,7 +436,7 @@ services:
   #   networks:
   #     - railconnect-network
   #   environment:
-  #     DATA_SOURCE_NAME: postgresql://postgres:password@postgres:5432/postgres?sslmode=disable
+  #     DATA_SOURCE_NAME: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
   #   restart: unless-stopped
 
   # redis-exporter:
