@@ -4,44 +4,61 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
+import java.time.Instant;
 import java.util.Objects;
 import java.util.UUID;
 
 @Entity
 @Table(name = "roles")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Role {
 
     @Id
     @Column(name = "id", length = 36, nullable = false)
-    private String id;
+    @Builder.Default
+    private String id = UUID.randomUUID().toString();
 
     @Column(name = "name", length = 50, nullable = false, unique = true)
     private String name;
 
-    public Role() {
-        this.id = UUID.randomUUID().toString();
-    }
+    @Column(name = "description", columnDefinition = "TEXT")
+    private String description;
+
+    @Column(name = "hierarchy_level", nullable = false)
+    @Builder.Default
+    private int hierarchyLevel = 0;
+
+    @Column(name = "is_system_role", nullable = false)
+    @Builder.Default
+    private boolean isSystemRole = false;
+
+    @Column(name = "created_at", nullable = false)
+    @Builder.Default
+    private Instant createdAt = Instant.now();
 
     public Role(String id, String name) {
         this.id = id != null ? id : UUID.randomUUID().toString();
         this.name = name;
+        this.createdAt = Instant.now();
     }
 
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getName() {
-        return name;
-    }
-
-    public void setName(String name) {
+    public Role(String id, String name, String description, int hierarchyLevel, boolean isSystemRole) {
+        this.id = id != null ? id : UUID.randomUUID().toString();
         this.name = name;
+        this.description = description;
+        this.hierarchyLevel = hierarchyLevel;
+        this.isSystemRole = isSystemRole;
+        this.createdAt = Instant.now();
     }
 
     @Override

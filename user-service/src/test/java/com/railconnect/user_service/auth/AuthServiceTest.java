@@ -1,5 +1,6 @@
 package com.railconnect.user_service.auth;
 
+import com.railconnect.common.event.auth.AuthEventType;
 import com.railconnect.common.exception.DuplicateResourceException;
 import com.railconnect.common.exception.UnauthorizedException;
 import com.railconnect.user_service.auth.dto.AuthResponse;
@@ -200,5 +201,41 @@ class AuthServiceTest {
         assertThrows(UnauthorizedException.class, () -> authService.refreshToken(request, "127.0.0.1", "Mozilla"));
         verify(refreshTokenRepository, times(1)).revokeAllForUser(eq("user-123"), any());
         verify(authEventPublisher, times(1)).publishEvent(eq(com.railconnect.common.event.auth.AuthEventType.SUSPICIOUS_TOKEN_REUSE), any(), any(), any(), any(), any(), any());
+    }
+
+    @Test
+    void testSetupMfaGeneratesSecretAndQr() {
+        when(userRepository.findById("user-123")).thenReturn(Optional.of(sampleUser));
+        when(totpService.generateSecret()).thenReturn("JBSWY3DPEHPK3PXP");
+        when(aesGcmEncryptor.encrypt("JBSWY3DPEHPK3PXP")).thenReturn("encrypted_secret");
+        when(totpService.getOtpAuthUrl(eq("JBSWY3DPEHPK3PXP"), eq(sampleUser.getEmail())))
+                .thenReturn("otpauth://totp/RailConnect:alice@railconnect.com?secret=JBSWY3DPEHPK3PXP&issuer=RailConnect");
+        when(totpService.generateQrCodeDataUrl(any(), eq(300), eq(300)))
+                .thenReturn("data:image/png;base64,iVBORw0KGgoAAAANSUhEUg==");
+
+        var response = authService.setupMfa("user-123");
+
+        assertNotNull(response);
+        assertEquals("JBSWY3DPEHPK3PXP", response.getSecret());
+        assertEquals("JBSWY3DPEHPK3PXP", response.getSecretKey());
+        assertNotNull(response.getQrCode());
+        verify(userRepository, times(1)).save(sampleUser);
+    }
+
+    @Test
+    void testConfirmMfaSuccess() {
+        sampleUser.setMfaSecretEncrypted("encrypted_secret");
+        when(userRepository.findById("user-123")).thenReturn(Optional.of(sampleUser));
+        when(aesGcmEncryptor.decrypt("encrypted_secret")).thenReturn("JBSWY3DPEHPK3PXP");
+        when(totpService.verifyCode("JBSWY3DPEHPK3PXP", "123456")).thenReturn(true);
+
+        var request = new com.railconnect.user_service.auth.dto.MfaConfirmRequest("123456");
+        var backupCodes = authService.confirmMfa("user-123", request, "127.0.0.1", "Mozilla");
+
+        assertNotNull(backupCodes);
+        assertEquals(8, backupCodes.size());
+        assertTrue(sampleUser.isMfaEnabled());
+        verify(mfaBackupCodeRepository, times(8)).save(any());
+        verify(authEventPublisher, times(1)).publishEvent(eq(com.railconnect.common.event.auth.AuthEventType.MFA_ENABLED), any(), any(), any(), any(), any(), any());
     }
 }

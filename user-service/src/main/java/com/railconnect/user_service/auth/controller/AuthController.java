@@ -19,6 +19,10 @@ import com.railconnect.user_service.auth.service.AuthService;
 import com.railconnect.user_service.dto.UserDto;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import com.railconnect.common.context.UserContext;
+import com.railconnect.common.exception.UnauthorizedException;
+import com.railconnect.user_service.auth.dto.BootstrapAdminRequest;
+import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -36,13 +40,10 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/auth")
+@RequiredArgsConstructor
 public class AuthController {
 
     private final AuthService authService;
-
-    public AuthController(AuthService authService) {
-        this.authService = authService;
-    }
 
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<UserDto>> register(
@@ -137,9 +138,10 @@ public class AuthController {
 
     @PostMapping("/logout-all")
     public ResponseEntity<ApiResponse<Void>> logoutAll(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
             HttpServletRequest httpRequest) {
+        String userId = resolveUserId(userIdHeader);
         String ipAddress = extractClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
         authService.logoutAll(userId, ipAddress, userAgent);
@@ -148,19 +150,21 @@ public class AuthController {
 
     @GetMapping("/sessions")
     public ResponseEntity<ApiResponse<List<SessionDto>>> getActiveSessions(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @RequestHeader(value = "X-Refresh-Token", required = false) String currentRefreshToken,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String userId = resolveUserId(userIdHeader);
         List<SessionDto> sessions = authService.getActiveSessions(userId, currentRefreshToken);
         return ResponseEntity.ok(ApiResponse.success(sessions, "Active sessions retrieved successfully", correlationId));
     }
 
     @DeleteMapping("/sessions/{sessionId}")
     public ResponseEntity<ApiResponse<Void>> revokeSession(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @PathVariable String sessionId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
             HttpServletRequest httpRequest) {
+        String userId = resolveUserId(userIdHeader);
         String ipAddress = extractClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
         authService.revokeSession(userId, sessionId, ipAddress, userAgent);
@@ -191,18 +195,20 @@ public class AuthController {
 
     @PostMapping("/mfa/setup")
     public ResponseEntity<ApiResponse<MfaSetupResponse>> setupMfa(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String userId = resolveUserId(userIdHeader);
         MfaSetupResponse response = authService.setupMfa(userId);
         return ResponseEntity.ok(ApiResponse.success(response, "MFA setup initiated. Scan QR code or enter secret in authenticator app.", correlationId));
     }
 
     @PostMapping("/mfa/confirm")
     public ResponseEntity<ApiResponse<List<String>>> confirmMfa(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @Valid @RequestBody MfaConfirmRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
             HttpServletRequest httpRequest) {
+        String userId = resolveUserId(userIdHeader);
         String ipAddress = extractClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
         List<String> backupCodes = authService.confirmMfa(userId, request, ipAddress, userAgent);
@@ -211,14 +217,36 @@ public class AuthController {
 
     @PostMapping("/mfa/disable")
     public ResponseEntity<ApiResponse<Void>> disableMfa(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @Valid @RequestBody DisableMfaRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
             HttpServletRequest httpRequest) {
+        String userId = resolveUserId(userIdHeader);
         String ipAddress = extractClientIp(httpRequest);
         String userAgent = httpRequest.getHeader("User-Agent");
         authService.disableMfa(userId, request, ipAddress, userAgent);
         return ResponseEntity.ok(ApiResponse.success(null, "MFA disabled successfully", correlationId));
+    }
+
+    @PostMapping("/bootstrap-admin")
+    public ResponseEntity<ApiResponse<AuthResponse>> bootstrapAdmin(
+            @Valid @RequestBody BootstrapAdminRequest request,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
+            HttpServletRequest httpRequest) {
+        String ipAddress = extractClientIp(httpRequest);
+        String userAgent = httpRequest.getHeader("User-Agent");
+        AuthResponse response = authService.bootstrapFirstAdmin(request, ipAddress, userAgent);
+        return ResponseEntity.ok(ApiResponse.success(response, "Root administrator bootstrapped successfully", correlationId));
+    }
+
+    private String resolveUserId(String headerUserId) {
+        if (headerUserId != null && !headerUserId.isBlank()) {
+            return headerUserId;
+        }
+        if (UserContext.isAuthenticated()) {
+            return UserContext.getUserId();
+        }
+        throw new UnauthorizedException("User authentication required");
     }
 
     private String extractClientIp(HttpServletRequest request) {

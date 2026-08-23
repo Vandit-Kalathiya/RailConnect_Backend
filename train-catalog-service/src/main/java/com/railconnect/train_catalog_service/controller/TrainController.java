@@ -1,5 +1,6 @@
 package com.railconnect.train_catalog_service.controller;
 
+import com.railconnect.common.annotation.RequireRoles;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.train_catalog_service.dto.CoachDto;
@@ -74,6 +75,7 @@ public class TrainController {
     }
 
     @PostMapping
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<TrainDto>> createTrain(
             @RequestBody TrainDto trainDto,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
@@ -83,6 +85,7 @@ public class TrainController {
     }
 
     @PostMapping("/batch")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<List<TrainDto>>> createTrainsBatch(
             @RequestBody List<TrainDto> trainDtos,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
@@ -92,6 +95,7 @@ public class TrainController {
     }
 
     @PostMapping("/{id}/schedules")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<List<ScheduleDto>>> saveSchedules(
             @PathVariable String id,
             @RequestBody List<ScheduleDto> schedules,
@@ -102,6 +106,7 @@ public class TrainController {
     }
 
     @PostMapping("/{id}/coaches")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<List<CoachDto>>> saveCoaches(
             @PathVariable String id,
             @RequestBody List<CoachDto> coaches,
@@ -112,6 +117,7 @@ public class TrainController {
     }
 
     @PostMapping("/{id}/inventories/generate")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<String>> generateInventory(
             @PathVariable String id,
             @RequestParam(defaultValue = "30") int days,

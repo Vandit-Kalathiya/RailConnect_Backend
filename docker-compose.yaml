@@ -126,6 +126,10 @@ services:
   #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_users
   #     SPRING_DATA_REDIS_HOST: redis
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #     INITIAL_ADMIN_EMAIL: ${INITIAL_ADMIN_EMAIL}
+  #     INITIAL_ADMIN_PASSWORD: ${INITIAL_ADMIN_PASSWORD}
+  #     INITIAL_ADMIN_NAME: ${INITIAL_ADMIN_NAME}
+  #     BOOTSTRAP_MASTER_KEY: ${BOOTSTRAP_MASTER_KEY}
   #   depends_on:
   #     postgres:
   #       condition: service_healthy

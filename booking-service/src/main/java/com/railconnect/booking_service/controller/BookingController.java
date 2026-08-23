@@ -49,6 +49,11 @@ public class BookingController {
             @PathVariable String id,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         BookingDto bookingDto = bookingService.getBookingById(id);
+        if (com.railconnect.common.context.UserContext.isAuthenticated() 
+                && !com.railconnect.common.context.UserContext.isOwnerOrAdmin(bookingDto.getUserId())
+                && !com.railconnect.common.context.UserContext.isSupport()) {
+            throw new com.railconnect.common.exception.ForbiddenException("Access denied: You do not have permission to view this booking");
+        }
         return ResponseEntity.ok(ApiResponse.success(bookingDto, "Booking retrieved successfully", correlationId));
     }
 

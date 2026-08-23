@@ -134,16 +134,14 @@ public class NotificationKafkaConsumer {
 
         String userId = payload.getUserId();
         String email = payload.getEmail();
-        log.info(">> [KAFKA CONSUMER] Processing auth event for userId='{}', email='{}'", userId, email);
+        if (email == null || email.isBlank()) {
+            email = "user@railconnect.com";
+        }
+        log.info(">> [KAFKA CONSUMER] Processing auth event '{}' for userId='{}', email='{}'", eventType, userId, email);
 
         Map<String, Object> metadata = payload.getMetadata();
         if (metadata == null) {
             metadata = new HashMap<>();
-        }
-
-        if (email == null || email.isBlank()) {
-            log.warn(">> [KAFKA CONSUMER WARN] Auth event {} has no recipient email, skipping", eventType);
-            return;
         }
 
         Map<String, Object> params = new HashMap<>(metadata);
@@ -176,6 +174,62 @@ public class NotificationKafkaConsumer {
                     "Your RailConnect One-Time Password",
                     params
             ));
+        } else if ("LOGIN_SUCCEEDED".equalsIgnoreCase(eventType)) {
+            String ip = payload.getIpAddress() != null ? payload.getIpAddress() : "Unknown IP";
+            String device = payload.getUserAgent() != null ? payload.getUserAgent() : "Unknown Device";
+            params.put("title", "Login Successful");
+            params.put("message", "You successfully signed in to RailConnect from " + ip);
+            params.put("ipAddress", ip);
+            params.put("deviceInfo", device);
+
+            if (userId != null && !userId.isBlank()) {
+                notificationService.sendNotification(new SendNotificationRequest(
+                        userId,
+                        "GENERIC",
+                        "IN_APP",
+                        email,
+                        "Welcome to RailConnect - Login Successful",
+                        params
+                ));
+            }
+        } else if ("USER_LOGGED_OUT".equalsIgnoreCase(eventType)) {
+            if (userId != null && !userId.isBlank()) {
+                Map<String, Object> logoutPayload = new HashMap<>();
+                logoutPayload.put("eventType", "USER_LOGGED_OUT");
+                logoutPayload.put("title", "Logged Out");
+                logoutPayload.put("content", "You have logged out successfully.");
+                logoutPayload.put("message", "You have logged out successfully.");
+                logoutPayload.put("timestamp", java.time.Instant.now().toString());
+                realtimePushService.sendPrivateNotification(userId, logoutPayload);
+            }
+        } else if ("PASSWORD_CHANGED".equalsIgnoreCase(eventType) || "PASSWORD_RESET_COMPLETED".equalsIgnoreCase(eventType) || "USER_PASSWORD_RESET_COMPLETED".equalsIgnoreCase(eventType)) {
+            params.put("title", "Password Changed");
+            params.put("message", "Your RailConnect account password was recently changed. If you did not make this change, please contact support immediately.");
+            if (userId != null && !userId.isBlank()) {
+                notificationService.sendNotification(new SendNotificationRequest(
+                        userId,
+                        "GENERIC",
+                        "IN_APP",
+                        email,
+                        "Security Alert - Password Changed",
+                        params
+                ));
+            }
+        } else if ("MFA_ENABLED".equalsIgnoreCase(eventType) || "MFA_DISABLED".equalsIgnoreCase(eventType)) {
+            boolean enabled = "MFA_ENABLED".equalsIgnoreCase(eventType);
+            params.put("title", enabled ? "Two-Factor Authentication Enabled" : "Two-Factor Authentication Disabled");
+            params.put("message", enabled ? "Two-factor authentication (MFA) has been successfully activated for your account."
+                    : "Two-factor authentication (MFA) has been disabled for your account.");
+            if (userId != null && !userId.isBlank()) {
+                notificationService.sendNotification(new SendNotificationRequest(
+                        userId,
+                        "GENERIC",
+                        "IN_APP",
+                        email,
+                        "Security Alert - MFA Status Updated",
+                        params
+                ));
+            }
         }
     }
 

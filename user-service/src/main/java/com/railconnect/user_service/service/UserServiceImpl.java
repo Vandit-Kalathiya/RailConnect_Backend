@@ -2,36 +2,35 @@ package com.railconnect.user_service.service;
 
 import com.railconnect.common.exception.DuplicateResourceException;
 import com.railconnect.common.exception.ResourceNotFoundException;
+import com.railconnect.common.exception.ValidationException;
 import com.railconnect.user_service.dto.CreateUserRequest;
 import com.railconnect.user_service.dto.UpdateUserRequest;
 import com.railconnect.user_service.dto.UserDto;
+import com.railconnect.user_service.entity.Role;
 import com.railconnect.user_service.entity.User;
 import com.railconnect.user_service.entity.UserPreference;
 import com.railconnect.user_service.event.UserEventPublisher;
 import com.railconnect.user_service.repository.UserPreferenceRepository;
 import com.railconnect.user_service.repository.UserRepository;
+import lombok.RequiredArgsConstructor;
 import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.Collections;
+import java.util.List;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
+@RequiredArgsConstructor
 public class UserServiceImpl implements UserService {
 
     private final UserRepository userRepository;
     private final UserPreferenceRepository preferenceRepository;
     private final UserEventPublisher eventPublisher;
-
-    public UserServiceImpl(UserRepository userRepository,
-                           UserPreferenceRepository preferenceRepository,
-                           UserEventPublisher eventPublisher) {
-        this.userRepository = userRepository;
-        this.preferenceRepository = preferenceRepository;
-        this.eventPublisher = eventPublisher;
-    }
 
     @Override
     @Transactional
@@ -127,13 +126,24 @@ public class UserServiceImpl implements UserService {
     @Transactional
     @CacheEvict(value = "users", key = "#id")
     public void deleteUser(String id) {
-        if (!userRepository.existsById(id)) {
-            throw new ResourceNotFoundException("User", "id", id);
+        User user = userRepository.findById(id)
+                .orElseThrow(() -> new ResourceNotFoundException("User", "id", id));
+
+        if (user.hasRole("ROLE_ADMIN")) {
+            long activeAdminCount = userRepository.countActiveAdmins();
+            if (activeAdminCount <= 1) {
+                throw new ValidationException("Cannot delete the last remaining active administrator account.");
+            }
         }
+
         userRepository.deleteById(id);
     }
 
     private UserDto mapToDto(User user) {
+        List<String> roles = user.getRoles() != null
+                ? user.getRoles().stream().map(Role::getName).sorted().collect(Collectors.toList())
+                : Collections.emptyList();
+
         return new UserDto(
                 user.getId(),
                 user.getEmail(),
@@ -144,7 +154,8 @@ public class UserServiceImpl implements UserService {
                 user.getGender(),
                 user.getTotalBookings(),
                 user.getCreatedAt(),
-                user.getUpdatedAt()
+                user.getUpdatedAt(),
+                roles
         );
     }
 }

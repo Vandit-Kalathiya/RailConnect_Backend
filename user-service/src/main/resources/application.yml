@@ -63,6 +63,11 @@ railconnect:
     issuer: ${MFA_ISSUER:RailConnect}
   security:
     mfa-encryption-key: ${MFA_ENCRYPTION_KEY:railconnect-mfa-aes-gcm-master-key-encryption-2026}
+  bootstrap:
+    initial-admin-email: ${INITIAL_ADMIN_EMAIL}
+    initial-admin-password: ${INITIAL_ADMIN_PASSWORD}
+    initial-admin-name: ${INITIAL_ADMIN_NAME}
+    master-key: ${BOOTSTRAP_MASTER_KEY}
 
 management:
   endpoints:

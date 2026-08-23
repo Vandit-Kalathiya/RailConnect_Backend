@@ -14,6 +14,8 @@ import com.railconnect.simulation_service.scheduling.generator.TrainGenerationSe
 import com.railconnect.simulation_service.scheduling.run.GenerationRun;
 import com.railconnect.simulation_service.simulation.clock.SimulationClock;
 import com.railconnect.simulation_service.simulation.engine.SimulationEngine;
+import com.railconnect.common.annotation.RequireRoles;
+import com.railconnect.common.constant.SecurityConstants;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
@@ -32,6 +34,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations")
 @RequiredArgsConstructor
+@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
 public class SimulationController {
 
     private final SimulationRepository simulationRepository;

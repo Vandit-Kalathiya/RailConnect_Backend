@@ -84,6 +84,7 @@ public class InsightController {
     }
 
     @GetMapping("/analytics/dashboard")
+    @com.railconnect.common.annotation.RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_ANALYST})
     public ResponseEntity<ApiResponse<AnalyticsDashboardDto>> getAnalyticsDashboard(
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         AnalyticsDashboardDto dashboard = analyticsService.getAnalyticsDashboard();

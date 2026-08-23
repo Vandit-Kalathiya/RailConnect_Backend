@@ -82,8 +82,38 @@ class NotificationServiceTest {
         when(notificationRepository.findById("notif-1")).thenReturn(Optional.of(sampleNotification));
         when(notificationRepository.save(any(Notification.class))).thenReturn(sampleNotification);
 
-        notificationService.markAsRead("notif-1");
+        NotificationDto result = notificationService.markAsRead("notif-1", "user-1");
 
+        assertNotNull(result);
         assertTrue(sampleNotification.isRead());
+    }
+
+    @Test
+    void testMarkAllAsRead() {
+        when(notificationRepository.markAllAsReadByUserId("user-1")).thenReturn(5);
+
+        int count = notificationService.markAllAsRead("user-1");
+
+        assertEquals(5, count);
+        verify(notificationRepository, times(1)).markAllAsReadByUserId("user-1");
+    }
+
+    @Test
+    void testClearReadNotifications() {
+        when(notificationRepository.deleteReadNotificationsByUserId("user-1")).thenReturn(3);
+
+        int count = notificationService.clearReadNotifications("user-1");
+
+        assertEquals(3, count);
+        verify(notificationRepository, times(1)).deleteReadNotificationsByUserId("user-1");
+    }
+
+    @Test
+    void testDeleteNotification() {
+        when(notificationRepository.findById("notif-1")).thenReturn(Optional.of(sampleNotification));
+
+        notificationService.deleteNotification("notif-1", "user-1");
+
+        verify(notificationRepository, times(1)).delete(sampleNotification);
     }
 }

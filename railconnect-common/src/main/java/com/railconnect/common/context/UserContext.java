@@ -1,8 +1,10 @@
 package com.railconnect.common.context;
 
+import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.exception.ForbiddenException;
 import com.railconnect.common.exception.UnauthorizedException;
 
+import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
 
@@ -53,8 +55,46 @@ public final class UserContext {
         return info.roles().contains(role) || info.roles().contains(normalizedRole);
     }
 
+    public static boolean hasAnyRole(String... roles) {
+        if (roles == null || roles.length == 0) {
+            return false;
+        }
+        for (String role : roles) {
+            if (hasRole(role)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Admin or System role has supreme superuser access over everything.
+     */
     public static boolean isAdmin() {
-        return hasRole("ROLE_ADMIN") || hasRole("ADMIN") || hasRole("ROLE_SYSTEM") || hasRole("SYSTEM");
+        return hasRole(SecurityConstants.ROLE_ADMIN) 
+                || hasRole("ADMIN") 
+                || hasRole(SecurityConstants.ROLE_SYSTEM) 
+                || hasRole("SYSTEM");
+    }
+
+    public static boolean isOperator() {
+        return isAdmin() 
+                || hasRole(SecurityConstants.ROLE_OPERATOR) 
+                || hasRole("OPERATOR")
+                || hasRole(SecurityConstants.ROLE_DISPATCHER)
+                || hasRole("DISPATCHER");
+    }
+
+    public static boolean isSupport() {
+        return isAdmin() 
+                || hasRole(SecurityConstants.ROLE_SUPPORT) 
+                || hasRole("SUPPORT");
+    }
+
+    public static boolean isStationMaster() {
+        return isOperator() 
+                || hasRole(SecurityConstants.ROLE_STATION_MASTER) 
+                || hasRole("STATION_MASTER");
     }
 
     public static boolean isOwner(String targetUserId) {
@@ -79,6 +119,30 @@ public final class UserContext {
         }
     }
 
+    public static void requireOperatorOrAdmin() {
+        requireAuthenticated();
+        if (!isOperator()) {
+            throw new ForbiddenException("Access denied: Operations or Administrative privileges required");
+        }
+    }
+
+    public static void requireSupportOrAdmin() {
+        requireAuthenticated();
+        if (!isSupport()) {
+            throw new ForbiddenException("Access denied: Support or Administrative privileges required");
+        }
+    }
+
+    public static void requireAnyRole(String... roles) {
+        requireAuthenticated();
+        if (isAdmin()) {
+            return; // Admin always bypasses specific role requirement
+        }
+        if (!hasAnyRole(roles)) {
+            throw new ForbiddenException("Access denied: One of the following roles is required: " + Arrays.toString(roles));
+        }
+    }
+
     public static void requireOwnerOrAdmin(String targetUserId) {
         requireAuthenticated();
         if (!isOwnerOrAdmin(targetUserId)) {
@@ -98,4 +162,3 @@ public final class UserContext {
         }
     }
 }
-

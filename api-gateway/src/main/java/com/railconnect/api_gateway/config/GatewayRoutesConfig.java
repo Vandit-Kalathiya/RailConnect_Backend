@@ -43,21 +43,23 @@ public class GatewayRoutesConfig {
     @Bean
     public RouteLocator customRouteLocator(RouteLocatorBuilder builder) {
         return builder.routes()
-                // Auth endpoints (User Service) - Public
+                // Auth endpoints (User Service)
                 .route("auth-route", r -> r
                         .path("/api/v1/auth/**")
-                        .uri(userServiceUrl))
-
-                // User Management (User Service) - Protected
-                .route("user-service-route", r -> r
-                        .path("/api/v1/users/**")
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(userServiceUrl))
 
-                // Train Catalog Service - Public / Read
+                // User & Role Management (User Service) - Protected
+                .route("user-service-route", r -> r
+                        .path("/api/v1/users/**", "/api/v1/roles/**")
+                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
+                        .uri(userServiceUrl))
+
+                // Train Catalog Service - Public / Read & Admin Mutations
                 .route("train-catalog-service-route", r -> r
                         .path("/api/v1/trains/**", "/api/v1/stations/**", "/api/v1/availability/**",
-                              "/api/v1/inventory/**", "/api/v1/waitlist/**", "/api/v1/rac/**")
+                              "/api/v1/inventory/**", "/api/v1/waitlist/**", "/api/v1/rac/**",
+                              "/api/v1/catalog/**")
                         .uri(trainCatalogServiceUrl))
 
                 // Booking Service - Protected
@@ -104,10 +106,11 @@ public class GatewayRoutesConfig {
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(insightServiceUrl))
 
-                // Simulation Service - Public / Operations & Passenger Experience
+                // Simulation Service - Operations & Passenger Experience
                 .route("simulation-service-route", r -> r
-                        .path("/api/v1/simulation/**", "/api/v1/dispatch/**", "/api/v1/copilot/**",
-                              "/api/v1/analytics/**", "/api/v1/passenger/**")
+                        .path("/api/v1/simulations/**", "/api/v1/simulation/**", "/api/v1/dispatch/**",
+                              "/api/v1/copilot/**", "/api/v1/analytics/**", "/api/v1/passenger/**")
+                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(simulationServiceUrl))
 
                 // Simulation Service - Real-Time WebSocket & Telemetry Broker

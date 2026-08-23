@@ -76,10 +76,11 @@ public class FeedbackController {
 
     @GetMapping("/user")
     public ResponseEntity<ApiResponse<PageResponse<ReviewDto>>> getUserReviews(
-            @RequestHeader(SecurityConstants.USER_ID_HEADER) String userId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "10") int size,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String userId = resolveUserId(userIdHeader);
         Page<ReviewDto> resultPage = feedbackService.getUserReviews(
                 userId, PageRequest.of(page, size, Sort.by(Sort.Direction.DESC, "createdAt"))
         );
@@ -96,6 +97,7 @@ public class FeedbackController {
     }
 
     @PutMapping("/{id}/moderate")
+    @com.railconnect.common.annotation.RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_SUPPORT})
     public ResponseEntity<ApiResponse<ReviewDto>> moderateReview(
             @PathVariable String id,
             @RequestBody Map<String, String> payload,
@@ -103,5 +105,15 @@ public class FeedbackController {
         String status = payload.getOrDefault("status", "APPROVED");
         ReviewDto dto = feedbackService.moderateReview(id, status);
         return ResponseEntity.ok(ApiResponse.success(dto, "Review moderated successfully", correlationId));
+    }
+
+    private String resolveUserId(String headerUserId) {
+        if (headerUserId != null && !headerUserId.isBlank()) {
+            return headerUserId;
+        }
+        if (com.railconnect.common.context.UserContext.isAuthenticated()) {
+            return com.railconnect.common.context.UserContext.getUserId();
+        }
+        throw new com.railconnect.common.exception.UnauthorizedException("User authentication required");
     }
 }

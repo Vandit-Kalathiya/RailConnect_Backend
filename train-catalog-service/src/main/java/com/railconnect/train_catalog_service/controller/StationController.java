@@ -1,5 +1,6 @@
 package com.railconnect.train_catalog_service.controller;
 
+import com.railconnect.common.annotation.RequireRoles;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.train_catalog_service.dto.StationDto;
@@ -46,6 +47,7 @@ public class StationController {
     }
 
     @PostMapping
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<StationDto>> createStation(
             @RequestBody StationDto stationDto,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
@@ -55,6 +57,7 @@ public class StationController {
     }
 
     @PostMapping("/batch")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<List<StationDto>>> createStationsBatch(
             @RequestBody List<StationDto> stationDtos,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {

@@ -39,3 +39,8 @@ railconnect:
     issuer: RailConnect
   security:
     mfa-encryption-key: test-encryption-key-for-mfa-test-environment
+  bootstrap:
+    initial-admin-email: admin@railconnect.com
+    initial-admin-password: Admin@RailConnect2026!
+    initial-admin-name: System Super Administrator
+    master-key: railconnect-super-secret-bootstrap-key-2026

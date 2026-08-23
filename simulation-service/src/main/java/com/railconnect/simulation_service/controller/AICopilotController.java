@@ -14,6 +14,8 @@ import com.railconnect.simulation_service.controller.dto.EvaluateAutopilotReques
 import com.railconnect.simulation_service.controller.dto.IndexIncidentRequest;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.OperationalIncidentRepository;
 import com.railconnect.simulation_service.scheduling.conflict.Conflict;
+import com.railconnect.common.annotation.RequireRoles;
+import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.simulation_service.scheduling.conflict.ConflictType;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -34,6 +36,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations/{simulationId}/ai")
 @RequiredArgsConstructor
+@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER, SecurityConstants.ROLE_ANALYST})
 public class AICopilotController {
 
     private final QdrantVectorStoreService vectorStore;

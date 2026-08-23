@@ -1,5 +1,6 @@
 package com.railconnect.train_catalog_service.controller;
 
+import com.railconnect.common.annotation.RequireAdmin;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.train_catalog_service.dto.StationDto;
@@ -26,6 +27,7 @@ import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/catalog")
+@RequireAdmin
 public class CatalogSeedController {
 
     private final StationService stationService;

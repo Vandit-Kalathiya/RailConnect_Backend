@@ -53,6 +53,7 @@ public class PaymentController {
     }
 
     @PostMapping("/refund")
+    @com.railconnect.common.annotation.RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_SUPPORT, SecurityConstants.ROLE_SYSTEM})
     public ResponseEntity<ApiResponse<RefundDto>> processRefund(
             @Valid @RequestBody RefundRequest request,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {

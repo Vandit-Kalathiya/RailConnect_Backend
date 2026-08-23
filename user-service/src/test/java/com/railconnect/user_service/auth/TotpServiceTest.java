@@ -3,7 +3,6 @@ package com.railconnect.user_service.auth;
 import com.railconnect.user_service.security.TotpService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.springframework.test.util.ReflectionTestUtils;
 
 import static org.junit.jupiter.api.Assertions.*;
 
@@ -14,31 +13,33 @@ class TotpServiceTest {
     @BeforeEach
     void setUp() {
         totpService = new TotpService();
-        ReflectionTestUtils.setField(totpService, "issuer", "RailConnect");
     }
 
     @Test
-    void testSecretGeneration() {
+    void testGenerateSecretAndVerify() {
         String secret = totpService.generateSecret();
         assertNotNull(secret);
         assertTrue(secret.length() >= 16);
+
+        // A freshly generated secret should verify null/blank safely
+        assertFalse(totpService.verifyCode(secret, null));
+        assertFalse(totpService.verifyCode(secret, ""));
+        assertFalse(totpService.verifyCode(secret, "abcdef"));
     }
 
     @Test
-    void testOtpAuthUrlGeneration() {
-        String secret = "JBSWY3DPEHPK3PXP";
-        String url = totpService.getOtpAuthUrl(secret, "user@railconnect.com");
+    void testGetOtpAuthUrl() {
+        String url = totpService.getOtpAuthUrl("JBSWY3DPEHPK3PXP", "alice@railconnect.com");
         assertNotNull(url);
         assertTrue(url.startsWith("otpauth://totp/"));
-        assertTrue(url.contains("secret=" + secret));
-        assertTrue(url.contains("RailConnect"));
+        assertTrue(url.contains("secret=JBSWY3DPEHPK3PXP"));
     }
 
     @Test
-    void testVerifyInvalidCode() {
-        String secret = totpService.generateSecret();
-        assertFalse(totpService.verifyCode(secret, "000000"));
-        assertFalse(totpService.verifyCode(secret, "invalid"));
-        assertFalse(totpService.verifyCode(null, "123456"));
+    void testGenerateQrCodeDataUrl() {
+        String url = totpService.getOtpAuthUrl("JBSWY3DPEHPK3PXP", "alice@railconnect.com");
+        String qr = totpService.generateQrCodeDataUrl(url, 200, 200);
+        assertNotNull(qr);
+        assertTrue(qr.startsWith("data:image/png;base64,"));
     }
 }

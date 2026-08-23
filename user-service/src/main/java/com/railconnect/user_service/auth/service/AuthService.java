@@ -13,6 +13,7 @@ import com.railconnect.user_service.auth.dto.RefreshTokenRequest;
 import com.railconnect.user_service.auth.dto.RegisterRequest;
 import com.railconnect.user_service.auth.dto.ResetPasswordRequest;
 import com.railconnect.user_service.auth.dto.SessionDto;
+import com.railconnect.user_service.auth.dto.BootstrapAdminRequest;
 import com.railconnect.user_service.dto.UserDto;
 
 import java.util.List;
@@ -51,4 +52,6 @@ public interface AuthService {
     List<String> confirmMfa(String userId, MfaConfirmRequest request, String ipAddress, String userAgent);
 
     void disableMfa(String userId, DisableMfaRequest request, String ipAddress, String userAgent);
+
+    AuthResponse bootstrapFirstAdmin(BootstrapAdminRequest request, String ipAddress, String userAgent);
 }

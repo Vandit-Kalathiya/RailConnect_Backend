@@ -98,12 +98,79 @@ public class NotificationServiceImpl implements NotificationService {
 
     @Override
     @Transactional
-    public void markAsRead(String notificationId) {
+    public NotificationDto markAsRead(String notificationId, String userId) {
         Notification notification = notificationRepository.findById(notificationId)
                 .orElseThrow(() -> new ResourceNotFoundException("Notification", "id", notificationId));
 
+        if (userId != null && !userId.isBlank() 
+                && !com.railconnect.common.context.UserContext.isAdmin() 
+                && !com.railconnect.common.context.UserContext.isSupport()
+                && !notification.getUserId().equals(userId)) {
+            throw new com.railconnect.common.exception.ForbiddenException("Access denied: You do not own this notification");
+        }
+
         notification.setRead(true);
-        notificationRepository.save(notification);
+        Notification saved = notificationRepository.save(notification);
+        return mapToDto(saved);
+    }
+
+    @Override
+    @Transactional
+    public int markAllAsRead(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return 0;
+        }
+        int updatedCount = notificationRepository.markAllAsReadByUserId(userId);
+        log.info(">> [NOTIFICATION] Marked all {} unread notifications as read for user='{}'", updatedCount, userId);
+        return updatedCount;
+    }
+
+    @Override
+    @Transactional
+    public int clearReadNotifications(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return 0;
+        }
+        int deletedCount = notificationRepository.deleteReadNotificationsByUserId(userId);
+        log.info(">> [NOTIFICATION] Cleared {} read notifications for user='{}'", deletedCount, userId);
+        return deletedCount;
+    }
+
+    @Override
+    @Transactional
+    public int clearAllNotifications(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return 0;
+        }
+        int deletedCount = notificationRepository.deleteAllByUserId(userId);
+        log.info(">> [NOTIFICATION] Cleared all {} notifications for user='{}'", deletedCount, userId);
+        return deletedCount;
+    }
+
+    @Override
+    @Transactional
+    public void deleteNotification(String notificationId, String userId) {
+        Notification notification = notificationRepository.findById(notificationId)
+                .orElseThrow(() -> new ResourceNotFoundException("Notification", "id", notificationId));
+
+        if (userId != null && !userId.isBlank() 
+                && !com.railconnect.common.context.UserContext.isAdmin() 
+                && !com.railconnect.common.context.UserContext.isSupport()
+                && !notification.getUserId().equals(userId)) {
+            throw new com.railconnect.common.exception.ForbiddenException("Access denied: You do not own this notification");
+        }
+
+        notificationRepository.delete(notification);
+        log.info(">> [NOTIFICATION] Deleted notification id='{}' for user='{}'", notificationId, userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public long getUnreadCount(String userId) {
+        if (userId == null || userId.isBlank()) {
+            return 0;
+        }
+        return notificationRepository.countByUserIdAndIsReadFalse(userId);
     }
 
     @Override

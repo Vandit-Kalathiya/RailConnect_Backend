@@ -12,6 +12,8 @@ import com.railconnect.simulation_service.dispatch.actions.CommandBus;
 import com.railconnect.simulation_service.dispatch.actions.HoldTrainCommand;
 import com.railconnect.simulation_service.dispatch.actions.InjectDelayCommand;
 import com.railconnect.simulation_service.dispatch.actions.ReleaseTrainCommand;
+import com.railconnect.common.annotation.RequireRoles;
+import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.DispatchDecisionRepository;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -30,6 +32,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations/{simulationId}/dispatch")
 @RequiredArgsConstructor
+@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
 public class DispatchController {
 
     private final CommandBus commandBus;

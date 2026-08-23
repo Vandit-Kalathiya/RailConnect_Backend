@@ -12,7 +12,11 @@ public final class SecurityConstants {
 
     public static final String ROLE_USER = "ROLE_USER";
     public static final String ROLE_ADMIN = "ROLE_ADMIN";
+    public static final String ROLE_OPERATOR = "ROLE_OPERATOR";
+    public static final String ROLE_DISPATCHER = "ROLE_DISPATCHER";
+    public static final String ROLE_STATION_MASTER = "ROLE_STATION_MASTER";
     public static final String ROLE_SUPPORT = "ROLE_SUPPORT";
+    public static final String ROLE_ANALYST = "ROLE_ANALYST";
     public static final String ROLE_SYSTEM = "ROLE_SYSTEM";
 
     public static final String CLAIM_USER_ID = "userId";

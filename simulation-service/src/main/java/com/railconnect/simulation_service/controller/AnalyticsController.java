@@ -8,6 +8,8 @@ import com.railconnect.simulation_service.analytics.postmortem.PostMortemEngine;
 import com.railconnect.simulation_service.analytics.postmortem.PostMortemReport;
 import com.railconnect.simulation_service.analytics.postmortem.ScenarioComparisonResult;
 import com.railconnect.simulation_service.controller.dto.CompareScenariosRequest;
+import com.railconnect.common.annotation.RequireRoles;
+import com.railconnect.common.constant.SecurityConstants;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.ResponseEntity;
@@ -23,6 +25,7 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations")
 @RequiredArgsConstructor
+@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_ANALYST})
 public class AnalyticsController {
 
     private final OTPAnalyticsService otpAnalyticsService;
