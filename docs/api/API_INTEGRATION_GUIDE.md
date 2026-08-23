@@ -1,0 +1,168 @@
+# RailConnect — Full-Stack API & WebSocket Integration Guide
+
+> **Document Version:** `2.1.0-PROD`  
+> **Target Audience:** Frontend Web & Mobile Engineering Teams (React, Next.js, React Native, Vue, Flutter), Operations & DevOps Engineers  
+> **API Gateway Base URL:** `http://localhost:4000` (Production: `https://api.railconnect.io`)  
+> **Notification WebSocket URL:** `ws://localhost:4000/ws-notify`  
+> **Simulation WebSocket URL:** `ws://localhost:4008/ws/simulation`
+
+---
+
+## Table of Contents
+1. [Architecture & Gateway Routing](#1-architecture--gateway-routing)
+2. [Global Communication Protocols & Standards](#2-global-communication-protocols--standards)
+3. [Authentication & RBAC Lifecycle](#3-authentication--rbac-lifecycle)
+4. [Complete REST API Specification across 9 Microservices](#4-complete-rest-api-specification-across-9-microservices)
+   - [1. Authentication & Session Security Service (`/api/v1/auth`)](#1-authentication--session-security-service)
+   - [2. User Profile & Role Administration (`/api/v1/users`, `/api/v1/roles`)](#2-user-profile--role-administration)
+   - [3. Train Catalog, Stations & Inventory Service (`/api/v1/trains`, `/api/v1/stations`)](#3-train-catalog-stations--inventory-service)
+   - [4. Booking & PNR Reservation Service (`/api/v1/bookings`)](#4-booking--pnr-reservation-service)
+   - [5. Payment, Refund & Webhook Gateway (`/api/v1/payments`)](#5-payment-refund--webhook-gateway)
+   - [6. Notification & Inbox Service (`/api/v1/notifications`)](#6-notification--inbox-service)
+   - [7. Feedback & Reviews Service (`/api/v1/feedback`)](#7-feedback--reviews-service)
+   - [8. AI Passenger Concierge & Predictive Insights (`/api/v1/ai`)](#8-ai-passenger-concierge--predictive-insights)
+   - [9. Real-Time Operations & Simulation Service (`/api/v1/simulations`)](#9-real-time-operations--simulation-service)
+5. [Real-Time WebSocket Integration](#5-real-time-websocket-integration)
+
+---
+
+## 1. Architecture & Gateway Routing
+
+All UI communication routes through the **API Gateway** on port `4000`:
+
+```mermaid
+graph TD
+    UI[Frontend Client / Operations Dashboard] -->|HTTP REST| GW[API Gateway: 4000]
+    UI -->|WebSocket STOMP| GW
+    
+    GW -->|/api/v1/auth/**, /api/v1/users/**, /api/v1/roles/**| US[User Service :4001]
+    GW -->|/api/v1/trains/**, /stations/**, /availability/**, /inventory/**| TC[Train Catalog Service :4002]
+    GW -->|/api/v1/bookings/**| BS[Booking Service :4003]
+    GW -->|/api/v1/payments/**| PS[Payment Service :4004]
+    GW -->|/api/v1/notifications/**, /ws-notify/**| NS[Notification Service :4005]
+    GW -->|/api/v1/feedback/**| FS[Feedback Service :4006]
+    GW -->|/api/v1/ai/**| IS[Insight Service :4007]
+    GW -->|/api/v1/simulations/**| SS[Simulation Service :4008]
+```
+
+### Gateway Routing Table
+
+| Route Path Prefix | Target Microservice | Security | Notes |
+| :--- | :--- | :---: | :--- |
+| `/api/v1/auth/**` | `user-service:4001` | Public / Token | Registration, login, MFA, OTP, password recovery, admin bootstrap |
+| `/api/v1/users/**` | `user-service:4001` | JWT Auth | Profiles, addresses, passenger master list, user roles |
+| `/api/v1/roles/**` | `user-service:4001` | `ROLE_ADMIN` | Role catalog, dynamic custom role creation |
+| `/api/v1/stations/**` | `train-catalog-service:4002` | Public | Station search, junction graph data |
+| `/api/v1/trains/**` | `train-catalog-service:4002` | Public | Train search, schedule timetable, coach composition |
+| `/api/v1/availability/**` | `train-catalog-service:4002` | Public | Real-time seat availability checks |
+| `/api/v1/bookings/**` | `booking-service:4003` | JWT Auth | PNR booking, seat holds, cancellations, waitlist status |
+| `/api/v1/payments/**` | `payment-service:4004` | JWT Auth | Razorpay/Stripe checkout, payment verification, refunds |
+| `/api/v1/notifications/**` | `notification-service:4005` | JWT Auth | User notification inbox, unread counts, preferences |
+| `/api/v1/feedback/**` | `feedback-service:4006` | Public / JWT | Train reviews, ratings, sentiment moderation |
+| `/api/v1/ai/**` | `insight-service:4007` | JWT Auth | Spring AI concierge, dynamic pricing estimation |
+| `/api/v1/simulations/**` | `simulation-service:4008` | `ROLE_ADMIN` / `ROLE_DISPATCHER` | Scenario execution, dispatching, AI Copilot, live tracking |
+
+---
+
+## 2. Global Communication Protocols & Standards
+
+### Unified Response Envelope (`ApiResponse<T>`)
+Every JSON response follows the standardized envelope:
+```json
+{
+  "success": true,
+  "data": { ... },
+  "message": "Operation completed successfully",
+  "timestamp": "2026-08-23T14:30:00Z",
+  "correlationId": "c62f275e-99f2-4bd5-aefc-a690e0b355cf"
+}
+```
+
+### Standard Error Envelope (`ApiError`)
+```json
+{
+  "success": false,
+  "status": 400,
+  "error": "BAD_REQUEST",
+  "message": "Cannot remove the administrator role from the last remaining active administrator account.",
+  "timestamp": "2026-08-23T14:30:00Z",
+  "correlationId": "c62f275e-99f2-4bd5-aefc-a690e0b355cf"
+}
+```
+
+---
+
+## 3. Authentication & RBAC Lifecycle
+
+1. **Obtaining Access Token:** Call `POST /api/v1/auth/login`. If MFA is active, provide TOTP code to `POST /api/v1/auth/mfa/verify`.
+2. **Injecting Token:** Send `Authorization: Bearer <JWT_TOKEN>` on all protected endpoints.
+3. **Session Refresh:** When access token expires (HTTP 401), exchange `refreshToken` at `POST /api/v1/auth/refresh-token`.
+4. **Bootstrap First Admin:** When 0 admins exist, call `POST /api/v1/auth/bootstrap-admin` with `BOOTSTRAP_MASTER_KEY`.
+
+---
+
+## 4. Complete REST API Specification across 9 Microservices
+
+### 1. Authentication & Session Security Service
+- `POST /api/v1/auth/register` — Register passenger
+- `POST /api/v1/auth/login` — Authenticate
+- `POST /api/v1/auth/mfa/verify` — Verify TOTP / backup code
+- `POST /api/v1/auth/refresh-token` — Rotate tokens
+- `POST /api/v1/auth/logout` — Logout single session
+- `POST /api/v1/auth/logout-all` — Logout all active devices
+- `POST /api/v1/auth/bootstrap-admin` — Bootstrap root admin
+
+### 2. User Profile & Role Administration
+- `GET /api/v1/users/me` — Current user profile
+- `PUT /api/v1/users/me` — Update profile
+- `GET /api/v1/roles` — List system roles (`@RequireAdmin`)
+- `POST /api/v1/roles` — Create custom role (`@RequireAdmin`)
+- `GET /api/v1/users/{userId}/roles` — View user roles
+- `PUT /api/v1/users/{userId}/roles` — Assign roles to user (`@RequireAdmin`)
+- `POST /api/v1/users/{userId}/roles/{roleName}` — Grant single role (`@RequireAdmin`)
+- `DELETE /api/v1/users/{userId}/roles/{roleName}` — Revoke single role (`@RequireAdmin`)
+
+### 3. Train Catalog, Stations & Inventory Service
+- `GET /api/v1/stations` — Search station catalog
+- `GET /api/v1/trains/search` — Search trains between origin & destination
+- `GET /api/v1/trains/{id}/schedule` — View timetable stops
+- `GET /api/v1/availability` — Check real-time seat availability
+
+### 4. Booking & PNR Reservation Service
+- `POST /api/v1/bookings` — Create seat reservation hold
+- `GET /api/v1/bookings/pnr/{pnr}` — Track PNR status
+- `POST /api/v1/bookings/{id}/cancel` — Cancel ticket with automated refund calculation
+
+### 5. Payment, Refund & Webhook Gateway
+- `POST /api/v1/payments/create-order` — Create gateway order (Razorpay / Stripe)
+- `POST /api/v1/payments/verify` — Verify cryptographic payment signature
+- `POST /api/v1/payments/webhooks/razorpay` — Razorpay webhook listener
+
+### 6. Notification & Inbox Service
+- `GET /api/v1/notifications` — Retrieve user notification inbox
+- `PATCH /api/v1/notifications/{id}/read` — Mark alert as read
+
+### 7. Feedback & Reviews Service
+- `POST /api/v1/feedback` — Submit train review with 5-point rating
+- `GET /api/v1/feedback/train/{trainNumber}` — View aggregated train ratings & sentiment
+
+### 8. AI Passenger Concierge & Predictive Insights
+- `POST /api/v1/ai/chat` — Conversational booking concierge with Spring AI tool-calling
+- `GET /api/v1/ai/delay-prediction` — Corridor delay estimate
+
+### 9. Real-Time Operations & Simulation Service
+- `POST /api/v1/simulations` — Create simulation scenario
+- `POST /api/v1/simulations/{id}/generate` — Generate rolling timetable & seat inventory
+- `POST /api/v1/simulations/{id}/start` — Start physics loop and clock
+- `POST /api/v1/simulations/{id}/speed` — Change clock speed (1.0x – 60.0x)
+- `POST /api/v1/simulations/{id}/pause` — Pause simulation
+- `POST /api/v1/simulations/{id}/resume` — Resume simulation
+- `POST /api/v1/simulations/{id}/dispatch/hold` — Hold train at signal
+- `POST /api/v1/simulations/{id}/dispatch/release` — Release train
+- `POST /api/v1/simulations/{id}/dispatch/platform` — Reassign platform
+- `POST /api/v1/simulations/{id}/dispatch/inject-delay` — Inject section delay
+- `POST /api/v1/simulations/{id}/ai/evaluate` — AI Copilot resolution recommendation
+- `GET /api/v1/simulations/{id}/ai/rag/precedents` — RAG historical incident precedents
+- `GET /api/v1/simulations/{id}/passenger/stations/{code}/board` — Station arrivals/departures board
+- `GET /api/v1/simulations/{id}/analytics/otp` — On-Time Performance report
+- `GET /api/v1/simulations/{id}/analytics/energy` — Traction energy & regenerative recovery metrics

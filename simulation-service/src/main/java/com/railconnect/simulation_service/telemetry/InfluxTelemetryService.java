@@ -23,7 +23,7 @@ public class InfluxTelemetryService {
     @Value("${influxdb.url:http://localhost:8086}")
     private String url;
 
-    @Value("${influxdb.token:railconnect-token}")
+    @Value("${influxdb.token:}")
     private String token;
 
     @Value("${influxdb.org:railconnect}")

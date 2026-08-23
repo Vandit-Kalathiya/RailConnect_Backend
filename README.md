@@ -1,67 +1,64 @@
 # RailConnect
 
-[![CI Pipeline](https://github.com/railconnect/railconnect-backend/actions/workflows/ci.yml/badge.svg)](https://github.com/railconnect/railconnect-backend/actions/workflows/ci.yml)
 [![Java 25](https://img.shields.io/badge/Java-25-orange.svg)](https://jdk.java.net/25/)
 [![Spring Boot 4.1.0](https://img.shields.io/badge/Spring%20Boot-4.1.0-brightgreen.svg)](https://spring.io/projects/spring-boot)
+[![Microservices 9](https://img.shields.io/badge/Microservices-9%20Services-blue.svg)](#2-microservices-catalogue)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
 
-> An enterprise-grade, event-driven railway reservation and transit intelligence platform built with Spring Boot microservices, Apache Kafka, PostgreSQL, Redis, and Spring AI.
+> **RailConnect** is an enterprise-grade distributed railway reservation, operations dispatching, and real-time transit intelligence platform built with Spring Boot microservices, Apache Kafka, PostgreSQL, Redis, InfluxDB, Qdrant Vector DB, and Spring AI.
 
 ---
 
-## 1. Overview
+## 1. Overview & Platform Highlights
 
-**RailConnect** is a distributed, cloud-native railway reservation and passenger management system designed to handle high-concurrency ticket bookings, Tatkal peak surges, dynamic pricing, multi-channel alerting, and AI-powered journey assistance.
+- **Event-Driven Saga Orchestration**: Asynchronous booking, payment verification, and seat inventory lifecycle coordinated across Apache Kafka.
+- **Race-Condition-Free Inventory**: Pessimistic/optimistic seat locking with 5-minute TTL holds and automated RAC/Waitlist promotion upon cancellation.
+- **High-Fidelity Transit Simulation**: Digital twin simulation with 17-state train lifecycle machine, virtual clock acceleration (1.0x to 60.0x), and physics-based GPS position interpolation.
+- **Deterministic AI Safety & Copilot**: Spring AI advisor with Qdrant vector semantic memory (RAG) enforcing *"AI Never Bypasses Determinism"*.
+- **Multi-Factor Security & Dynamic RBAC**: Centralized HS512 JWT authentication, AES-GCM encrypted TOTP MFA, dynamic custom role management, and last-admin protection.
+- **Zero-Touch Observability**: Prometheus metrics, Grafana dashboards, InfluxDB telemetry, and Kafbat Kafka UI.
 
-### Key Architectural Capabilities
-- **Event-Driven Saga Orchestration**: Asynchronous booking, payment verification, and seat inventory lifecycle coordinated over Apache Kafka.
-- **Race-Condition-Free Inventory**: Pessimistic/optimistic locking with 5-minute TTL holds and automated RAC/Waitlist promotion on ticket cancellations.
-- **AI Concierge & Predictive Intelligence**: Spring AI tool-calling concierge, real-time dynamic pricing prediction, and corridor delay estimation.
-- **Zero-Touch Observability**: Auto-provisioned metrics (Prometheus), distributed traces (Zipkin), centralized logs (Loki/Promtail), and 8 Grafana dashboards.
+📖 **Detailed Architectural Overview:** See [**`APP_OVERVIEW.md`**](./APP_OVERVIEW.md).
 
 ---
 
-## 2. Architecture & Service Map
+## 2. Microservices Catalogue
 
 ```mermaid
 graph TD
-    Client[Client / Mobile / Web] --> Gateway[API Gateway : 4000]
-    Gateway --> UserSvc[User Service : 4001]
-    Gateway --> TrainCatalogSvc[Train Catalog Service : 4002]
+    Client[Web / Mobile Clients] --> Gateway[API Gateway : 4000]
+    Gateway --> UserSvc[User & Auth Service : 4001]
+    Gateway --> CatalogSvc[Train Catalog Service : 4002]
     Gateway --> BookingSvc[Booking Service : 4003]
     Gateway --> PaymentSvc[Payment Service : 4004]
     Gateway --> NotifSvc[Notification Service : 4005]
     Gateway --> FeedbackSvc[Feedback Service : 4006]
     Gateway --> InsightSvc[Insight AI Service : 4007]
-
-    BookingSvc -.->|Kafka: booking.events| TrainCatalogSvc
-    BookingSvc -.->|Kafka: booking.events| NotifSvc
-    PaymentSvc -.->|Kafka: payment.events| BookingSvc
-    PaymentSvc -.->|Kafka: payment.events| NotifSvc
-    FeedbackSvc -.->|Kafka: feedback.events| InsightSvc
+    Gateway --> SimSvc[Simulation Service : 4008]
 ```
 
-| Service | Port | Primary Responsibility |
-| :--- | :---: | :--- |
-| **[`api-gateway`](./api-gateway)** | `4000` | Reverse proxy routing, JWT token auth filter, rate limiting, correlation ID propagation |
-| **[`user-service`](./user-service)** | `4001` | User profiles, master passenger list, user travel preferences, addresses, emergency contacts |
-| **[`train-catalog-service`](./train-catalog-service)** | `4002` | Station catalog, train schedules, coach configurations, dynamic seat inventory holds |
-| **[`booking-service`](./booking-service)** | `4003` | 10-digit PNR generation, Tatkal booking rules, booking saga, tiered cancellation refunds |
-| **[`payment-service`](./payment-service)** | `4004` | Payment processing, idempotency locking, payment verification, auto-refunds, webhooks |
-| **[`notification-service`](./notification-service)** | `4005` | Multi-channel delivery (Email, SMS, Push, In-app), template engine, user inbox |
-| **[`feedback-service`](./feedback-service)** | `4006` | Train reviews, 5-dimension rating breakdown, review moderation, sentiment scoring |
-| **[`insight-service`](./insight-service)** | `4007` | Spring AI concierge with tool calling, dynamic pricing prediction, delay estimation |
-| **[`railconnect-common`](./railconnect-common)** | — | Shared DTO envelopes (`ApiResponse<T>`), global exceptions, correlation tracing context |
+| Service | Port | Database / Schema | Primary Responsibility |
+| :--- | :---: | :--- | :--- |
+| **[`api-gateway`](./api-gateway)** | `4000` | — | Reverse proxy routing, JWT token auth filter, rate limiting, correlation ID propagation |
+| **[`user-service`](./user-service)** | `4001` | `railconnect_users` | User profiles, HS512 JWT, AES-GCM TOTP MFA, dynamic RBAC, passenger master list |
+| **[`train-catalog-service`](./train-catalog-service)** | `4002` | `railconnect_train_catalogs` | Station catalog, train routes, schedules, coach layouts, dynamic seat pricing |
+| **[`booking-service`](./booking-service)** | `4003` | `railconnect_bookings` | 10-digit PNR generation, Tatkal booking rules, booking saga, waitlist queues |
+| **[`payment-service`](./payment-service)** | `4004` | `railconnect_payments` | Stripe & Razorpay gateway integrations, payment signature verification, refunds |
+| **[`notification-service`](./notification-service)** | `4005` | `railconnect_notifications` | Multi-channel delivery (Email, SMS, Web Push), user inbox, Kafka event consumer |
+| **[`feedback-service`](./feedback-service)** | `4006` | `railconnect_feedbacks` | Train ratings, passenger reviews, sentiment analysis, moderation workflows |
+| **[`insight-service`](./insight-service)** | `4007` | `railconnect_insights` | Spring AI conversational concierge, dynamic pricing prediction, delay forecasting |
+| **[`simulation-service`](./simulation-service)** | `4008` | `railconnect_simulations` | Real-time train simulation, rolling generation, GPS physics engine, AI Copilot, WebSockets |
+| **[`railconnect-common`](./railconnect-common)** | — | — | Shared `ApiResponse<T>` envelopes, global exceptions, correlation tracing context |
 
 ---
 
 ## 3. Tech Stack
 
-- **Runtime & Framework**: Java 25, Spring Boot 4.1.0, Spring Cloud Gateway, Spring Data JPA, Spring Kafka, Spring AI
-- **Datastores**: PostgreSQL 16 (isolated schemas per service), Redis 7 (AOF caching & distributed locks), Elasticsearch 8.13
-- **Messaging**: Apache Kafka (KRaft mode)
-- **Observability**: Prometheus v3.1.0, Grafana 11.4.0, Alertmanager v0.27.0, OpenZipkin, Loki 3.0.0, Promtail 3.0.0, Kafbat Kafka UI
-- **Build & CI/CD**: Maven 3.9+, Docker Compose, Multi-stage Dockerfiles, GitHub Actions
+- **Runtime & Frameworks:** Java 25, Spring Boot 4.1.0, Spring Cloud Gateway, Spring Data JPA, Spring Kafka, Spring AI
+- **Datastores:** PostgreSQL 16 (isolated schemas per service), Redis 7 (caching & distributed locks), InfluxDB 2.7 (telemetry), Qdrant 1.9 (vector embeddings)
+- **Messaging:** Apache Kafka (KRaft mode)
+- **Observability:** Prometheus v3.1.0, Grafana 11.4.0, Alertmanager, Kafbat Kafka UI
+- **Build & Containers:** Maven 3.9+, Docker & Docker Compose
 
 ---
 
@@ -72,132 +69,63 @@ graph TD
 - **Maven 3.9+** (`mvn -v`)
 - **Docker & Docker Compose** (`docker compose version`)
 
-### 1. Clone & Configure Secrets
+### 1. Configure Environment
 ```bash
-git clone https://github.com/railconnect/railconnect-backend.git
-cd railconnect-backend
-
-# Copy environment templates
 cp .env.example .env
-cp api-gateway/.env.example api-gateway/.env
-cp user-service/.env.example user-service/.env
-cp train-catalog-service/.env.example train-catalog-service/.env
-cp booking-service/.env.example booking-service/.env
-cp payment-service/.env.example payment-service/.env
-cp notification-service/.env.example notification-service/.env
-cp feedback-service/.env.example feedback-service/.env
-cp insight-service/.env.example insight-service/.env
 ```
 
-### 2. Build Shared Library
+### 2. Start Core Infrastructure Containers
+```bash
+docker compose up -d postgres redis kafka influxdb qdrant prometheus grafana kafka-ui
+```
+
+### 3. Build Common Library & Start Services Locally
+Because there is no parent `pom.xml`, build the shared library first:
 ```bash
 mvn -f railconnect-common/pom.xml clean install
 ```
 
-### 3. Start Infrastructure & Observability
+Start the required microservices independently:
 ```bash
-docker compose up -d
-```
-
-### 4. Run a Microservice Locally
-```bash
-# Example: Run User Service
+# Terminal 1: User & Auth Service (Port 4001)
 mvn -f user-service/pom.xml spring-boot:run
 
-# Or run API Gateway
+# Terminal 2: Train Catalog Service (Port 4002)
+mvn -f train-catalog-service/pom.xml spring-boot:run
+
+# Terminal 3: Simulation Service (Port 4008)
+mvn -f simulation-service/pom.xml spring-boot:run
+
+# Terminal 4: API Gateway (Port 4000)
 mvn -f api-gateway/pom.xml spring-boot:run
 ```
 
 ---
 
-## 5. Web Portals & URLs
+## 5. Documentation Directory Structure
 
-| Portal / Service | Local URL | Default Credentials |
-| :--- | :--- | :--- |
-| **API Gateway** | `http://localhost:4000` | — |
-| **Grafana Dashboards** | `http://localhost:3000` | `admin` / `railconnect_admin_pass` |
-| **Kafka UI** | `http://localhost:8050` | `admin` / `railconnect_kafka_pass` |
-| **Prometheus TSDB** | `http://localhost:9090` | — |
-| **Alertmanager** | `http://localhost:9093` | — |
-| **Zipkin Traces** | `http://localhost:9411` | — |
+All technical documentation, guides, and specifications are organized inside [`docs/`](./docs):
 
----
-
-## 6. Running Tests
-
-Run full test suite per service:
-```bash
-# Test User Service
-mvn -f user-service/pom.xml test
-
-# Test Train Catalog
-mvn -f train-catalog-service/pom.xml test
-
-# Test Booking Service
-mvn -f booking-service/pom.xml test
 ```
-
-To compile and verify all modules in PowerShell:
-```powershell
-Get-ChildItem -Directory | Where-Object { Test-Path "$($_.FullName)/pom.xml" } | ForEach-Object { mvn -f "$($_.FullName)/pom.xml" test-compile }
+docs/
+├── simulation/
+│   ├── SIMULATION_USER_GUIDE.md        # Step-by-step operations & execution guide
+│   ├── SIMULATION_ARCHITECTURE.md      # Physics position engine & state machines
+│   └── AI_COPILOT_AND_RAG.md           # Vector DB memory, RAG, deterministic safety
+├── security/
+│   ├── RBAC_SPECIFICATION.md           # Roles, hierarchy, bootstrap API, last admin protection
+│   └── AUTHENTICATION_AND_MFA.md       # HS512 JWT, token rotation, TOTP & AES-GCM
+├── api/
+│   └── API_INTEGRATION_GUIDE.md        # Comprehensive REST contracts across all 9 services
+├── architecture/
+│   ├── SYSTEM_ARCHITECTURE.md          # Global microservices design & Kafka topics
+│   └── SIMULATION_ARCHITECTURE.md      # Simulation engine deep dive
+└── operations/
+    ├── DATA_INITIALIZATION_RUNBOOK.md  # Database seeding & Flyway migrations
+    └── OBSERVABILITY_AND_MONITORING.md # Prometheus, Grafana, InfluxDB, Kafka UI
 ```
 
 ---
 
-## 7. Observability & SLO Dashboards
-
-Pre-provisioned Grafana dashboards are located in [`observability/grafana/dashboards/`](./observability/grafana/dashboards):
-1. **Platform Overview**: Request throughput, HTTP 5xx error rate, P95 latency, microservice health.
-2. **Service JVM & HTTP**: Templated memory heap, garbage collection pauses, status breakdown per service.
-3. **Booking Saga**: Ticket creation rate, P95 time-to-PNR, seat hold expirations, compensations.
-4. **Payment & Refunds**: Success vs. failure rates, refund velocity, gateway verification latency.
-5. **Kafka Event Streams**: Topic throughput, consumer group lag, dead-letter queue (DLQ) depth.
-6. **Infrastructure Health**: PostgreSQL active connection pool, Redis cache hit rate, container CPU/RAM.
-7. **Insight AI & Analytics**: AI concierge chat throughput, token latency, dynamic pricing predictions.
-8. **SLO Targets**: Visual compliance for Availability (≥99.9%), Error Rate (<1.0%), Search P95 (<2s), Booking P95 (<5s).
-
----
-
-## 8. CI/CD Pipeline
-
-The GitHub Actions workflow in [`.github/workflows/`](./.github/workflows) provides:
-- **Path-Filtered Fan-Out**: Runs builds and tests only for services with code changes (`dorny/paths-filter`).
-- **Container Vulnerability Scanning**: Integrated Trivy scans for high/critical vulnerabilities.
-- **Docker Hub Publishing**: Multi-stage immutable image tagging (`:<short-sha>`, `:latest`, `:<semver>`, `:stable`) on merges to `main` and release tags.
-
----
-
-## 9. Directory Structure
-
-```
-backend/
-├── .github/workflows/        # CI/CD reusable pipelines (ci.yml, reusable-build-service.yml)
-├── api-gateway/              # Port 4000: Gateway router, JWT auth filter, rate limiter
-├── booking-service/          # Port 4003: PNR generation, Tatkal booking rules, cancellations
-├── feedback-service/         # Port 4006: Train reviews, ratings, sentiment heuristic
-├── insight-service/          # Port 4007: Spring AI concierge, dynamic pricing, delay predictions
-├── notification-service/     # Port 4005: Multi-channel notifications (Email, SMS, Push, In-app)
-├── payment-service/          # Port 4004: Payment processing, sandbox adapters, refunds, webhooks
-├── train-catalog-service/    # Port 4002: Stations, schedules, coaches, dynamic seat inventory
-├── user-service/             # Port 4001: Profiles, passenger lists, travel preferences
-├── railconnect-common/       # Shared DTOs, global exceptions, correlation tracing context
-├── observability/            # Prometheus, Grafana dashboards, Alertmanager, Loki, Promtail
-├── docker/
-│   └── pgsql/init.sql        # Multi-database PostgreSQL initialization script
-├── docker-compose.yaml       # Platform orchestration compose file
-└── README.md
-```
-
----
-
-## 10. Contributing & Branching
-
-- **Branching**: Branch off `main` using feature branches (`feature/feature-name` or `fix/bug-name`).
-- **PRs**: Open PR against `main`. All unit tests, integration tests, and security scans in CI must pass before merging.
-- **Code Standards**: Java 25 records, Spring Boot conventions, and correlation ID propagation across all microservice boundaries (see [`AGENTS.md`](./AGENTS.md)).
-
----
-
-## 11. License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
+## 6. License
+This project is licensed under the [MIT License](LICENSE).
