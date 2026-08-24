@@ -3,6 +3,9 @@ package com.railconnect.insight_service.controller;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.exception.GlobalExceptionHandler;
+import com.railconnect.insight_service.ai.AiChatService;
+import com.railconnect.insight_service.dto.AiOperationalInsightDto;
+import com.railconnect.insight_service.dto.AiProviderStatusDto;
 import com.railconnect.insight_service.dto.ChatRequest;
 import com.railconnect.insight_service.dto.ChatResponse;
 import com.railconnect.insight_service.dto.DelayPredictionResponse;
@@ -23,6 +26,8 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 import java.util.Collections;
+import java.util.List;
+import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
@@ -52,6 +57,9 @@ class InsightControllerTest {
     @Mock
     private AnalyticsService analyticsService;
 
+    @Mock
+    private AiChatService aiChatService;
+
     @InjectMocks
     private InsightController insightController;
 
@@ -62,6 +70,22 @@ class InsightControllerTest {
         mockMvc = MockMvcBuilders.standaloneSetup(insightController)
                 .setControllerAdvice(new GlobalExceptionHandler())
                 .build();
+    }
+
+    @Test
+    void testProviderStatusEndpoint() throws Exception {
+        AiProviderStatusDto statusDto = new AiProviderStatusDto(
+                "GEMINI", "gemini-3.5-flash", true, true, "gemini-3.5-flash",
+                true, true, "gpt-4o-mini", "Priority: Gemini > OpenAI > Fallback", Map.of()
+        );
+
+        when(aiChatService.getProviderStatus()).thenReturn(statusDto);
+
+        mockMvc.perform(get("/api/v1/ai/providers/status"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.activeProvider").value("GEMINI"))
+                .andExpect(jsonPath("$.data.activeModel").value("gemini-3.5-flash"));
     }
 
     @Test
@@ -106,5 +130,35 @@ class InsightControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].trainNumber").value("12951"));
+    }
+
+    @Test
+    void testGenerateRecommendationsEndpoint() throws Exception {
+        RecommendationDto dto = new RecommendationDto("train-1", "12951", "Rajdhani Express", "NDLS", "MMCT", 0.96, "Top choice");
+        when(recommendationService.generateRecommendationsForUser("user-1", "NDLS", "MMCT", "3A"))
+                .thenReturn(List.of(dto));
+
+        mockMvc.perform(post("/api/v1/ai/recommendations/generate")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1")
+                        .param("origin", "NDLS")
+                        .param("destination", "MMCT")
+                        .param("travelClass", "3A"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].trainNumber").value("12951"));
+    }
+
+    @Test
+    void testAiOperationalInsightsEndpoint() throws Exception {
+        AiOperationalInsightDto insight = new AiOperationalInsightDto(
+                "Network operates at 88% occupancy", List.of("Add coach to NDLS-MMCT"), 0.92, "NDLS-CNB"
+        );
+        when(analyticsService.getAiOperationalInsights()).thenReturn(insight);
+
+        mockMvc.perform(get("/api/v1/ai/analytics/insights"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.summary").value("Network operates at 88% occupancy"))
+                .andExpect(jsonPath("$.data.networkEfficiencyScore").value(0.92));
     }
 }

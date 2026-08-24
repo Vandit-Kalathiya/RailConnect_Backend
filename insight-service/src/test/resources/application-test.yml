@@ -1,22 +1,38 @@
 spring:
   datasource:
-    url: jdbc:h2:mem:testdb;DB_CLOSE_DELAY=-1;DB_CLOSE_ON_EXIT=FALSE;MODE=PostgreSQL
+    url: jdbc:h2:mem:insight_test;MODE=PostgreSQL;DB_CLOSE_DELAY=-1
     username: sa
     password:
     driver-class-name: org.h2.Driver
   jpa:
     hibernate:
       ddl-auto: create-drop
-    database-platform: org.hibernate.dialect.H2Dialect
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.H2Dialect
   flyway:
     enabled: false
   kafka:
-    bootstrap-servers: localhost:9092
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.data.redis.RedisAutoConfiguration
-      - org.springframework.boot.autoconfigure.data.redis.RedisRepositoriesAutoConfiguration
-      - org.springframework.boot.autoconfigure.kafka.KafkaAutoConfiguration
+    listener:
+      auto-startup: false
+  ai:
+    vectorstore:
+      qdrant:
+        initialize-schema: false
+
+railconnect:
+  ai:
+    providers:
+      openai:
+        enabled: false
+      gemini:
+        enabled: false
+    features:
+      rag-enabled: false
+      semantic-cache-enabled: false
+
+influxdb:
+  enabled: false
 
 eureka:
   client:

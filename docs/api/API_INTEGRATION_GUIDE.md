@@ -147,8 +147,16 @@ Every JSON response follows the standardized envelope:
 - `GET /api/v1/feedback/train/{trainNumber}` — View aggregated train ratings & sentiment
 
 ### 8. AI Passenger Concierge & Predictive Insights
-- `POST /api/v1/ai/chat` — Conversational booking concierge with Spring AI tool-calling
-- `GET /api/v1/ai/delay-prediction` — Corridor delay estimate
+- `GET /api/v1/ai/providers/status` — Live health check of OpenAI & Gemini LLM providers & feature flags
+- `POST /api/v1/ai/chat` — Conversational booking concierge with multi-turn history & real-time tool calling
+- `GET /api/v1/ai/conversations` — Retrieve past conversational concierge sessions
+- `GET /api/v1/ai/conversations/{id}/messages` — Retrieve message history with tool execution metadata
+- `GET /api/v1/ai/recommendations` — Fetch personalized AI travel recommendations
+- `POST /api/v1/ai/recommendations/generate` — Generate on-demand AI travel recommendations with corridor preferences
+- `POST /api/v1/ai/predict/price` — Dynamic pricing estimation with AI demand reasoning & surge alerts
+- `GET /api/v1/ai/predict/delay` — Transit delay risk forecasting & punctuality probability
+- `GET /api/v1/ai/analytics/dashboard` — Macro railway network analytics & operational KPIs
+- `GET /api/v1/ai/analytics/insights` — Executive AI operational summary & actionable recommendations
 
 ### 9. Real-Time Operations & Simulation Service
 - `POST /api/v1/simulations` — Create simulation scenario

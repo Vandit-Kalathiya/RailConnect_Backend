@@ -47,8 +47,9 @@ public class UserController {
     public ResponseEntity<ApiResponse<UserDto>> getUserById(
             @PathVariable String id,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
-        UserContext.requireOwnerOrAdmin(id);
-        UserDto userDto = userService.getUserById(id);
+        String effectiveId = "me".equalsIgnoreCase(id) ? UserContext.getUserId() : id;
+        UserContext.requireOwnerOrAdmin(effectiveId);
+        UserDto userDto = userService.getUserById(effectiveId);
         return ResponseEntity.ok(ApiResponse.success(userDto, "User profile retrieved successfully", correlationId));
     }
 

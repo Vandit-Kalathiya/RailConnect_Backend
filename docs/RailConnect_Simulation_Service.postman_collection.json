@@ -67,8 +67,14 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations"
+							]
 						},
 						"description": "Creates a new simulation scenario with initial speed factor and clock mode (REAL_TIME, ACCELERATED, STEPPED, PAUSED)."
 					}
@@ -80,8 +86,14 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations"
+							]
 						},
 						"description": "Retrieves all simulation scenarios and their current statuses."
 					}
@@ -93,8 +105,15 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}"
+							]
 						},
 						"description": "Retrieves details of a specific simulation by its UUID."
 					}
@@ -115,8 +134,16 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/start",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "start"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"start"
+							]
 						},
 						"description": "Starts or boots the simulation engine clock at a designated virtual timestamp and speed."
 					}
@@ -128,8 +155,16 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/pause",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "pause"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"pause"
+							]
 						},
 						"description": "Freezes virtual time and halts state engine progression."
 					}
@@ -141,8 +176,16 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/resume",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "resume"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"resume"
+							]
 						},
 						"description": "Resumes clock progression and physics updates."
 					}
@@ -154,8 +197,16 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/stop",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "stop"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"stop"
+							]
 						},
 						"description": "Terminates the active simulation run."
 					}
@@ -176,8 +227,16 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/speed",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "speed"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"speed"
+							]
 						},
 						"description": "Smoothly adjusts virtual clock speed factor (e.g. 1.0x up to 60.0x)."
 					}
@@ -198,8 +257,16 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/generate",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "generate"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"generate"
+							]
 						},
 						"description": "Generates train operations across rolling horizon days with deterministic coach and seat composition."
 					}
@@ -216,8 +283,16 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains"
+							]
 						},
 						"description": "Returns all train operations associated with this simulation run."
 					}
@@ -229,8 +304,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/live",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "live"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"live"
+							]
 						},
 						"description": "Returns active train runtimes with real-time speed, GPS coordinates, current state, and next stop."
 					}
@@ -242,8 +326,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/{{trainOperationId}}",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "{{trainOperationId}}"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"{{trainOperationId}}"
+							]
 						},
 						"description": "Retrieves the exact live runtime physics state of a single train operation."
 					}
@@ -255,8 +348,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/{{trainOperationId}}/stops",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "{{trainOperationId}}", "stops"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"{{trainOperationId}}",
+								"stops"
+							]
 						},
 						"description": "Returns the ordered sequence of scheduled and actual arrival/departure stops for the train."
 					}
@@ -268,8 +371,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/{{trainOperationId}}/delays",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "{{trainOperationId}}", "delays"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"{{trainOperationId}}",
+								"delays"
+							]
 						},
 						"description": "Returns historical and active delay events with cause, duration, and cascading parent links."
 					}
@@ -295,8 +408,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/hold",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "hold"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"hold"
+							]
 						},
 						"description": "Dispatches a HoldTrainCommand to pause a train's forward movement at its current signal/station."
 					}
@@ -317,8 +439,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/release",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "release"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"release"
+							]
 						},
 						"description": "Dispatches a ReleaseTrainCommand to resume a held train."
 					}
@@ -339,8 +470,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/platform",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "platform"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"platform"
+							]
 						},
 						"description": "Reassigns a train to an alternate platform at an upcoming station."
 					}
@@ -361,8 +501,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/priority",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "priority"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"priority"
+							]
 						},
 						"description": "Adjusts train operational priority (1=Highest/Express to 6=Freight)."
 					}
@@ -383,8 +532,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/delay",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "delay"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"delay"
+							]
 						},
 						"description": "Injects an operational delay triggering cascade calculation across dependent sections."
 					}
@@ -396,8 +554,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/dispatch/decisions",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "dispatch", "decisions"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"dispatch",
+								"decisions"
+							]
 						},
 						"description": "Retrieves the immutable audit trail of automated and manual dispatch actions."
 					}
@@ -423,8 +590,18 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/ai/incidents/index",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "ai", "incidents", "index"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"ai",
+								"incidents",
+								"index"
+							]
 						},
 						"description": "Ingests historical incident resolutions into PostgreSQL and Qdrant semantic vector store."
 					}
@@ -436,8 +613,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/ai/incidents/similar?query=track congestion loop line&limit=5",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "ai", "incidents", "similar"],
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"ai",
+								"incidents",
+								"similar"
+							],
 							"query": [
 								{
 									"key": "query",
@@ -468,8 +655,17 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/ai/recommend",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "ai", "recommend"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"ai",
+								"recommend"
+							]
 						},
 						"description": "Synthesizes deterministic safety constraints with RAG memory to propose dispatch recommendations."
 					}
@@ -490,8 +686,18 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/ai/autopilot/evaluate",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "ai", "autopilot", "evaluate"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"ai",
+								"autopilot",
+								"evaluate"
+							]
 						},
 						"description": "Evaluates confidence and severity: automatically applies actions for high confidence or flags for human approval."
 					}
@@ -508,8 +714,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/stations/{{stationId}}/display-board",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "stations", "{{stationId}}", "display-board"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"stations",
+								"{{stationId}}",
+								"display-board"
+							]
 						},
 						"description": "Returns real-time arrivals and departures board with calculated delays and assigned platforms."
 					}
@@ -521,8 +737,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/{{trainOperationId}}/eta",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "{{trainOperationId}}", "eta"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"{{trainOperationId}}",
+								"eta"
+							]
 						},
 						"description": "Returns current estimated arrival times and dynamic delay offsets for a given train."
 					}
@@ -534,8 +760,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/trains/{{trainOperationId}}/inventory",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "trains", "{{trainOperationId}}", "inventory"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"trains",
+								"{{trainOperationId}}",
+								"inventory"
+							]
 						},
 						"description": "Aggregates confirmed, RAC, waitlisted, and vacant seats across all classes (1A, 2A, 3A, SL)."
 					}
@@ -547,8 +783,18 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/coaches/{{coachId}}/seats",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "coaches", "{{coachId}}", "seats"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"coaches",
+								"{{coachId}}",
+								"seats"
+							]
 						},
 						"description": "Returns individual seat statuses, berth types (LB, MB, UB, SL, SU), and booking state."
 					}
@@ -560,8 +806,16 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/alerts",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "alerts"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"alerts"
+							]
 						},
 						"description": "Returns real-time delay notices and platform change alerts broadcast to passengers."
 					}
@@ -578,8 +832,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/analytics/otp",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "analytics", "otp"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"analytics",
+								"otp"
+							]
 						},
 						"description": "Calculates OTP percentage, median delay, punctuality breakdown (T-0, T+5, T+15), and delay causes."
 					}
@@ -591,8 +854,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/analytics/energy",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "analytics", "energy"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"analytics",
+								"energy"
+							]
 						},
 						"description": "Computes traction energy, 20% regenerative braking energy recovery, SEC, and estimated CO2 saved."
 					}
@@ -604,8 +876,17 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/{{simulationId}}/analytics/post-mortem",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "{{simulationId}}", "analytics", "post-mortem"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"{{simulationId}}",
+								"analytics",
+								"post-mortem"
+							]
 						},
 						"description": "Identifies congested track sections, primary root-cause incidents, and cascading delay impact factors."
 					}
@@ -626,8 +907,15 @@
 						},
 						"url": {
 							"raw": "{{baseUrl}}/api/v1/simulations/compare",
-							"host": ["{{baseUrl}}"],
-							"path": ["api", "v1", "simulations", "compare"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"api",
+								"v1",
+								"simulations",
+								"compare"
+							]
 						},
 						"description": "Compares baseline vs optimized scenario to compute OTP delta, energy saved, and total delay reduction."
 					}
@@ -644,8 +932,13 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/actuator/health",
-							"host": ["{{baseUrl}}"],
-							"path": ["actuator", "health"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"actuator",
+								"health"
+							]
 						},
 						"description": "Checks health of Database, Kafka, InfluxDB, and Qdrant connections."
 					}
@@ -657,8 +950,13 @@
 						"header": [],
 						"url": {
 							"raw": "{{baseUrl}}/actuator/prometheus",
-							"host": ["{{baseUrl}}"],
-							"path": ["actuator", "prometheus"]
+							"host": [
+								"{{baseUrl}}"
+							],
+							"path": [
+								"actuator",
+								"prometheus"
+							]
 						},
 						"description": "Exposes Micrometer operational and JVM metrics for Prometheus scraping."
 					}

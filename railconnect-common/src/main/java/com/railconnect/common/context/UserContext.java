@@ -99,6 +99,9 @@ public final class UserContext {
 
     public static boolean isOwner(String targetUserId) {
         String currentUserId = getUserId();
+        if (currentUserId != null && "me".equalsIgnoreCase(targetUserId)) {
+            return true;
+        }
         return currentUserId != null && currentUserId.equals(targetUserId);
     }
 

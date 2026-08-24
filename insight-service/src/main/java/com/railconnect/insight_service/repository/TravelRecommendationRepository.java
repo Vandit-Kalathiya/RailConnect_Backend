@@ -8,5 +8,8 @@ import java.util.List;
 
 @Repository
 public interface TravelRecommendationRepository extends JpaRepository<TravelRecommendation, String> {
+
     List<TravelRecommendation> findByUserIdOrderByMatchScoreDesc(String userId);
+
+    void deleteByUserId(String userId);
 }

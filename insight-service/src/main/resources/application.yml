@@ -13,6 +13,12 @@ spring:
     username: ${DB_USERNAME:postgres}
     password: ${DB_PASSWORD}
     driver-class-name: org.postgresql.Driver
+    hikari:
+      maximum-pool-size: 5
+      minimum-idle: 1
+      idle-timeout: 30000
+      max-lifetime: 60000
+      connection-timeout: 15000
   jpa:
     hibernate:
       ddl-auto: validate
@@ -25,6 +31,10 @@ spring:
     enabled: true
     baseline-on-migrate: true
     locations: classpath:db/migration
+  data:
+    redis:
+      host: ${REDIS_HOST:localhost}
+      port: ${REDIS_PORT:6379}
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
     producer:
@@ -33,17 +43,103 @@ spring:
     consumer:
       group-id: insight-service-group
       auto-offset-reset: earliest
-      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
-      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      key-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.ErrorHandlingDeserializer
       properties:
+        spring.deserializer.key.delegate.class: org.apache.kafka.common.serialization.StringDeserializer
+        spring.deserializer.value.delegate.class: org.springframework.kafka.support.serializer.JsonDeserializer
         spring.json.trusted.packages: "*"
+        spring.json.use.type.headers: false
+        spring.json.value.default.type: java.util.LinkedHashMap
+
+  ai:
+    # --- OpenAI (ChatModel + EmbeddingModel, used for RAG embeddings and semantic cache) ---
+    openai:
+      api-key: ${OPENAI_API_KEY:sk-not-configured}
+      chat:
+        options:
+          model: ${OPENAI_MODEL:gpt-4o-mini}
+          temperature: 0.7
+      embedding:
+        options:
+          model: text-embedding-3-small
+    # --- Google Gemini (native Google GenAI starter, not the OpenAI-compat endpoint) ---
+    google:
+      genai:
+        api-key: ${GEMINI_API_KEY:${GOOGLE_AI_GEMINI_API_KEY:gemini-not-configured}}
+        chat:
+          options:
+            model: ${GEMINI_MODEL:gemini-3.5-flash}
+            temperature: 0.7
+    # --- Qdrant RAG vector store ---
+    vectorstore:
+      qdrant:
+        host: ${QDRANT_HOST:localhost}
+        port: ${QDRANT_GRPC_PORT:6334}
+        collection-name: ${INSIGHT_QDRANT_COLLECTION:insight_knowledge_base}
+        api-key: ${QDRANT_API_KEY:}
+        use-tls: false
+        initialize-schema: true
+      redis:
+        semantic-cache:
+          enabled: ${AI_SEMANTIC_CACHE_ENABLED:true}
+          host: ${REDIS_HOST:localhost}
+          port: ${REDIS_PORT:6379}
+          similarity-threshold: 0.92
+          index-name: insight-semantic-cache
+          prefix: "insight:semantic-cache:"
 
 railconnect:
   ai:
-    openai:
-      api-key: ${OPENAI_API_KEY:sk-mock-openai-key-railconnect123}
-    anthropic:
-      api-key: ${ANTHROPIC_API_KEY:sk-mock-anthropic-key-railconnect123}
+    providers:
+      openai:
+        enabled: ${OPENAI_ENABLED:true}
+        model: ${OPENAI_MODEL:gpt-4o-mini}
+      gemini:
+        enabled: ${GEMINI_ENABLED:true}
+        model: ${GEMINI_MODEL:gemini-3.5-flash}
+    features:
+      recommendations-enabled: ${AI_RECOMMENDATIONS_ENABLED:true}
+      concierge-enabled: ${AI_CONCIERGE_ENABLED:true}
+      operational-insights-enabled: ${AI_OPERATIONAL_INSIGHTS_ENABLED:true}
+      predictions-enabled: ${AI_PREDICTIONS_ENABLED:true}
+      rag-enabled: ${AI_RAG_ENABLED:true}
+      semantic-cache-enabled: ${AI_SEMANTIC_CACHE_ENABLED:true}
+    clients:
+      train-catalog-service-url: ${TRAIN_CATALOG_SERVICE_URL:http://localhost:4002}
+      booking-service-url: ${BOOKING_SERVICE_URL:http://localhost:4003}
+
+influxdb:
+  url: ${INFLUXDB_URL:http://localhost:8086}
+  token: ${INFLUXDB_TOKEN:}
+  org: ${INFLUXDB_ORG:railconnect}
+  bucket: ${INFLUXDB_BUCKET:railconnect_telemetry}
+  enabled: ${INFLUXDB_ENABLED:false}
+
+# User Activity Tracking & Recommendation Trigger Engine (engagement/ module) - see
+# ENGAGEMENT_ARCHITECTURE.md for the full design.
+engagement:
+  tracking-enabled: ${ENGAGEMENT_TRACKING_ENABLED:true}
+  ranking-enabled: ${ENGAGEMENT_RANKING_ENABLED:true}
+  delivery-enabled: ${ENGAGEMENT_DELIVERY_ENABLED:true}
+  experiments-enabled: ${ENGAGEMENT_EXPERIMENTS_ENABLED:true}
+  triggers:
+    delay-threshold-minutes: ${ENGAGEMENT_DELAY_THRESHOLD_MINUTES:20}
+    abandoned-hold-reengagement-window: PT2H
+    post-journey-review-delay: PT24H
+  delivery:
+    standard-cap-per-category-per-day: 1
+    low-urgency-cap-per-week: 2
+    dedup-window: PT6H
+    rolling-activity-window: PT24H
+    idempotency-retention: P7D
+  clients:
+    user-service-url: ${USER_SERVICE_URL:http://localhost:4001}
+  ranking:
+    weights:
+      relevance: 1.0
+      urgency: 1.0
+      historicalFeedback: 0.5
 
 eureka:
   client:

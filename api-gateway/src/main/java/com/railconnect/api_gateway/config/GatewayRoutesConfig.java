@@ -100,9 +100,9 @@ public class GatewayRoutesConfig {
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(feedbackServiceUrl))
 
-                // Insight / AI Service - Protected
+                // Insight / AI & Recommendations Service
                 .route("insight-service-route", r -> r
-                        .path("/api/v1/ai/**")
+                        .path("/api/v1/ai/**", "/api/v1/recommendations/**")
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(insightServiceUrl))
 

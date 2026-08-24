@@ -167,8 +167,11 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
             }
         }
 
-        // Public AI Prediction endpoints
-        if (path.startsWith("/api/v1/ai/predict/")) {
+        // Public AI Chat, Prediction, Provider status, and Recommendations endpoints
+        if (path.equals("/api/v1/ai/chat")
+                || path.equals("/api/v1/ai/providers/status")
+                || path.startsWith("/api/v1/ai/predict/")
+                || path.startsWith("/api/v1/recommendations/")) {
             return true;
         }
 

@@ -259,11 +259,34 @@ services:
   #     SERVER_PORT: 4007
   #     SPRING_DATASOURCE_URL: jdbc:postgresql://postgres:5432/railconnect_insights
   #     SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+  #     OPENAI_ENABLED: ${OPENAI_ENABLED}
+  #     OPENAI_API_KEY: ${OPENAI_API_KEY}
+  #     OPENAI_MODEL: ${OPENAI_MODEL}
+  #     GEMINI_ENABLED: ${GEMINI_ENABLED}
+  #     GEMINI_API_KEY: ${GEMINI_API_KEY}
+  #     GEMINI_MODEL: ${GEMINI_MODEL}
+  #     QDRANT_HOST: qdrant
+  #     QDRANT_GRPC_PORT: ${QDRANT_GRPC_PORT}
+  #     QDRANT_COLLECTION_NAME: insight_memory
+  #     QDRANT_API_KEY: ${QDRANT_API_KEY}
+  #     REDIS_HOST: redis
+  #     REDIS_PORT: ${REDIS_PORT}
+  #     INFLUXDB_URL: ${INFLUXDB_URL}
+  #     INFLUXDB_TOKEN: ${INFLUXDB_TOKEN}
+  #     INFLUXDB_ORG: ${INFLUXDB_ORG}
+  #     INFLUXDB_BUCKET: ${INFLUXDB_BUCKET}
+  #     INFLUXDB_ENABLED: ${INFLUXDB_ENABLED}
+  #     TRAIN_CATALOG_SERVICE_URL: http://train-catalog-service:4002
+  #     BOOKING_SERVICE_URL: http://booking-service:4003
   #   depends_on:
   #     postgres:
   #       condition: service_healthy
   #     kafka:
   #       condition: service_healthy
+  #     redis:
+  #       condition: service_started
+  #     qdrant:
+  #       condition: service_started
   #   networks:
   #     - railconnect-network
   #   restart: unless-stopped

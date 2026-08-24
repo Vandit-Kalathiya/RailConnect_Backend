@@ -1,45 +1,57 @@
 package com.railconnect.insight_service.service;
 
+import com.railconnect.insight_service.ai.AiChatService;
+import com.railconnect.insight_service.ai.AiUnavailableException;
+import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.ai.tools.RailwayTools;
 import com.railconnect.insight_service.dto.ChatRequest;
 import com.railconnect.insight_service.dto.ChatResponse;
 import com.railconnect.insight_service.entity.ChatConversation;
 import com.railconnect.insight_service.entity.ChatMessage;
 import com.railconnect.insight_service.repository.ChatConversationRepository;
 import com.railconnect.insight_service.repository.ChatMessageRepository;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
-import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 
 @Service
 public class AiConciergeServiceImpl implements AiConciergeService {
 
+    private static final Logger log = LoggerFactory.getLogger(AiConciergeServiceImpl.class);
+
     private final ChatConversationRepository conversationRepository;
     private final ChatMessageRepository messageRepository;
-    private final AiToolRegistry toolRegistry;
+    private final RailwayTools railwayTools;
+    private final AiChatService aiChatService;
+    private final AiProperties aiProperties;
 
     public AiConciergeServiceImpl(ChatConversationRepository conversationRepository,
                                   ChatMessageRepository messageRepository,
-                                  AiToolRegistry toolRegistry) {
+                                  RailwayTools railwayTools,
+                                  AiChatService aiChatService,
+                                  AiProperties aiProperties) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
-        this.toolRegistry = toolRegistry;
+        this.railwayTools = railwayTools;
+        this.aiChatService = aiChatService;
+        this.aiProperties = aiProperties;
     }
 
     @Override
     @Transactional
     public ChatResponse chat(String userId, ChatRequest request) {
+        String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
         ChatConversation conversation;
         if (request.getConversationId() != null && !request.getConversationId().isBlank()) {
             conversation = conversationRepository.findById(request.getConversationId())
-                    .orElseGet(() -> createNewConversation(userId, request.getMessage()));
+                    .orElseGet(() -> createNewConversation(effectiveUserId, request.getMessage()));
         } else {
-            conversation = createNewConversation(userId, request.getMessage());
+            conversation = createNewConversation(effectiveUserId, request.getMessage());
         }
 
         // Save User Message
@@ -52,9 +64,29 @@ public class AiConciergeServiceImpl implements AiConciergeService {
         );
         messageRepository.save(userMessage);
 
-        // Process message with Tool Calling
-        List<String> toolsExecuted = new ArrayList<>();
-        String assistantReply = executeIntentsAndGenerateReply(request.getMessage(), toolsExecuted);
+        // Execute prompt using Spring AI ChatClient with real tool calling; toolsExecuted
+        // reflects tools genuinely invoked by the model (ToolInvocationTracker), not a guess.
+        String assistantReply;
+        List<String> toolsExecuted;
+        if (!aiProperties.getFeatures().isConciergeEnabled()) {
+            assistantReply = "The AI Concierge feature is currently disabled.";
+            toolsExecuted = List.of();
+        } else {
+            try {
+                assistantReply = aiChatService.chat(conversation.getId(), request.getMessage(), railwayTools);
+                toolsExecuted = railwayTools.drainInvokedTools();
+            } catch (AiUnavailableException ex) {
+                log.warn("AI Concierge unavailable: {}", ex.getMessage());
+                assistantReply = "The AI Concierge is temporarily unavailable. Please try again shortly, or use the "
+                        + "schedule/PNR/availability screens directly.";
+                toolsExecuted = List.of();
+            } catch (Exception ex) {
+                log.warn("AI Concierge execution error, falling back gracefully: {}", ex.getMessage(), ex);
+                assistantReply = "I can assist you with live train schedules, seat availability, booking status, and station amenities. "
+                        + "Please check the live schedule or PNR screens directly while our AI models re-synchronize.";
+                toolsExecuted = List.of();
+            }
+        }
 
         // Save Assistant Message
         ChatMessage assistantMessage = new ChatMessage(
@@ -62,7 +94,7 @@ public class AiConciergeServiceImpl implements AiConciergeService {
                 conversation,
                 "ASSISTANT",
                 assistantReply,
-                String.join(",", toolsExecuted)
+                toolsExecuted.isEmpty() ? null : String.join(",", toolsExecuted)
         );
         messageRepository.save(assistantMessage);
 
@@ -72,47 +104,21 @@ public class AiConciergeServiceImpl implements AiConciergeService {
         return new ChatResponse(conversation.getId(), assistantReply, toolsExecuted);
     }
 
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChatConversation> getUserConversations(String userId) {
+        return conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ChatMessage> getConversationMessages(String conversationId) {
+        return messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
+    }
+
     private ChatConversation createNewConversation(String userId, String firstMessage) {
         String title = firstMessage.length() > 30 ? firstMessage.substring(0, 30) + "..." : firstMessage;
         ChatConversation conversation = new ChatConversation(UUID.randomUUID().toString(), userId, title);
         return conversationRepository.save(conversation);
-    }
-
-    private String executeIntentsAndGenerateReply(String query, List<String> toolsExecuted) {
-        String lower = query.toLowerCase();
-
-        // 1. PNR Status Intent
-        Pattern pnrPattern = Pattern.compile("\\b(\\d{10})\\b");
-        Matcher pnrMatcher = pnrPattern.matcher(query);
-        if (pnrMatcher.find() || lower.contains("pnr")) {
-            String pnr = pnrMatcher.find() ? pnrMatcher.group(1) : "2849102847";
-            toolsExecuted.add("PnrStatusTool");
-            String toolResult = toolRegistry.checkPnrStatus(pnr);
-            return String.format("Here is the latest status for your journey: %s. Anything else I can assist you with?", toolResult);
-        }
-
-        // 2. Availability Intent
-        if (lower.contains("available") || lower.contains("seat") || lower.contains("berth") || lower.contains("quota")) {
-            toolsExecuted.add("SeatAvailabilityTool");
-            String toolResult = toolRegistry.checkSeatAvailability("12951", "3A");
-            return String.format("I checked the seat inventory for you: %s. Would you like me to reserve a hold for this train?", toolResult);
-        }
-
-        // 3. Train Schedule / Search Intent
-        if (lower.contains("train") || lower.contains("delhi") || lower.contains("mumbai") || lower.contains("schedule")) {
-            toolsExecuted.add("TrainScheduleTool");
-            String toolResult = toolRegistry.searchTrainSchedules("NDLS", "MMCT");
-            return String.format("Here are the optimal train options found for your route: %s. Please let me know if you want detailed timing or fare predictions!", toolResult);
-        }
-
-        // 4. Station Info Intent
-        if (lower.contains("station") || lower.contains("platform") || lower.contains("lounge")) {
-            toolsExecuted.add("StationInfoTool");
-            String toolResult = toolRegistry.getStationDetails("NDLS");
-            return String.format("Station Details: %s.", toolResult);
-        }
-
-        // Default Railway Concierge Assistant response
-        return "Hello! I am RailConnect AI Concierge. I can help you check live train schedules, seat availability, PNR status, platform amenities, or predict dynamic fares. How can I assist your journey today?";
     }
 }
