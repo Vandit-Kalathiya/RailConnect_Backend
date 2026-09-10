@@ -127,6 +127,7 @@ class SimulationControllerTest {
         GenerationRun run = GenerationRun.start(simId, GenerationMode.ON, 42L);
         run.complete("Finished");
 
+        when(simulationRepository.existsById(simId)).thenReturn(true);
         when(trainGenerationService.runGeneration(eq(simId), eq(7), eq(GenerationMode.ON), eq(42L)))
                 .thenReturn(run);
 

@@ -21,15 +21,17 @@ import static org.mockito.Mockito.when;
 
 class SimulationDataInitializerTest {
 
+    private com.railconnect.simulation_service.infrastructure.persistence.repository.SimulationRepository simulationRepository;
     private OperationalIncidentRepository incidentRepository;
     private QdrantVectorStoreService vectorStoreService;
     private SimulationDataInitializer initializer;
 
     @BeforeEach
     void setUp() {
+        simulationRepository = Mockito.mock(com.railconnect.simulation_service.infrastructure.persistence.repository.SimulationRepository.class);
         incidentRepository = Mockito.mock(OperationalIncidentRepository.class);
         vectorStoreService = Mockito.mock(QdrantVectorStoreService.class);
-        initializer = new SimulationDataInitializer(incidentRepository, vectorStoreService);
+        initializer = new SimulationDataInitializer(simulationRepository, incidentRepository, vectorStoreService);
     }
 
     @Test

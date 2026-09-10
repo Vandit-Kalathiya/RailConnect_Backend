@@ -61,7 +61,9 @@ class AiChatServiceTest {
                 gemini,
                 MessageWindowChatMemory.builder().build(),
                 emptyProvider(),
-                emptySemanticCacheProvider());
+                emptySemanticCacheProvider(),
+                "gemini-3.5-flash",
+                "gpt-4o-mini");
     }
 
     @SuppressWarnings("unchecked")

@@ -35,7 +35,7 @@ public class ApiResponse<T> {
     }
 
     public static <T> ApiResponse<T> error(String code, String message, String correlationId) {
-        return new ApiResponse<>(false, null, null, new ApiError(code, message), Instant.now(), correlationId);
+        return new ApiResponse<>(false, message, null, new ApiError(code, message), Instant.now(), correlationId);
     }
 
     public static <T> ApiResponse<T> error(String code, String message) {

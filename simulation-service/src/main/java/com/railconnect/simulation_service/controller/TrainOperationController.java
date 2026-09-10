@@ -50,7 +50,7 @@ public class TrainOperationController {
         return trainOperationRepository.findById(operationId)
                 .map(TrainRuntimeState::fromOperation)
                 .map(ResponseEntity::ok)
-                .orElseThrow(() -> new SimulationDomainException("Train operation not found: " + operationId));
+                .orElseThrow(() -> new com.railconnect.common.exception.ResourceNotFoundException("Train operation not found: " + operationId));
     }
 
     @GetMapping("/{operationId}/stops")

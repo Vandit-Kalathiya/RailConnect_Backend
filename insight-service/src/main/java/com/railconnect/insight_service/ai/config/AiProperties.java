@@ -35,8 +35,8 @@ public class AiProperties {
     }
 
     public static class Providers {
-        private final Provider openai = new Provider("gpt-4o-mini");
-        private final Provider gemini = new Provider("gemini-3.5-flash");
+        private final Provider openai = new Provider();
+        private final Provider gemini = new Provider();
 
         public Provider getOpenai() {
             return openai;
@@ -49,14 +49,6 @@ public class AiProperties {
 
     public static class Provider {
         private boolean enabled = true;
-        private String model;
-
-        public Provider() {
-        }
-
-        public Provider(String defaultModel) {
-            this.model = defaultModel;
-        }
 
         public boolean isEnabled() {
             return enabled;
@@ -64,14 +56,6 @@ public class AiProperties {
 
         public void setEnabled(boolean enabled) {
             this.enabled = enabled;
-        }
-
-        public String getModel() {
-            return model;
-        }
-
-        public void setModel(String model) {
-            this.model = model;
         }
     }
 
@@ -82,6 +66,7 @@ public class AiProperties {
         private boolean operationalInsightsEnabled = true;
         private boolean predictionsEnabled = true;
         private boolean ragEnabled = true;
+        private boolean ragReingestOnStartup = false;
         private boolean semanticCacheEnabled = true;
 
         public boolean isRecommendationsEnabled() {
@@ -122,6 +107,14 @@ public class AiProperties {
 
         public void setRagEnabled(boolean ragEnabled) {
             this.ragEnabled = ragEnabled;
+        }
+
+        public boolean isRagReingestOnStartup() {
+            return ragReingestOnStartup;
+        }
+
+        public void setRagReingestOnStartup(boolean ragReingestOnStartup) {
+            this.ragReingestOnStartup = ragReingestOnStartup;
         }
 
         public boolean isSemanticCacheEnabled() {

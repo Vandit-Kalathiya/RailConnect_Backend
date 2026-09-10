@@ -34,8 +34,9 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations")
 @RequiredArgsConstructor
-@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
 public class SimulationController {
+
+    private static final UUID DEFAULT_SIMULATION_ID = UUID.fromString("a0000000-0000-4000-8000-000000000001");
 
     private final SimulationRepository simulationRepository;
     private final SimulationEngine simulationEngine;
@@ -43,6 +44,7 @@ public class SimulationController {
     private final TrainGenerationService trainGenerationService;
 
     @PostMapping
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> createSimulation(@Valid @RequestBody CreateSimulationRequest request) {
         Simulation sim = Simulation.builder()
                 .id(UUID.randomUUID())
@@ -64,15 +66,46 @@ public class SimulationController {
     @GetMapping("/{id}")
     public ResponseEntity<Simulation> getSimulation(@PathVariable UUID id) {
         return simulationRepository.findById(id)
+                .or(() -> {
+                    if (DEFAULT_SIMULATION_ID.equals(id)) {
+                        Simulation defaultSim = Simulation.builder()
+                                .id(DEFAULT_SIMULATION_ID)
+                                .name("Mumbai - Ahmedabad Transit & High-Speed Corridor")
+                                .status(SimulationStatus.CREATED)
+                                .clockMode(ClockMode.REAL_TIME)
+                                .speedFactor(1.0)
+                                .seed(42L)
+                                .simulationTime(Instant.now())
+                                .build();
+                        return java.util.Optional.of(simulationRepository.save(defaultSim));
+                    }
+                    return java.util.Optional.empty();
+                })
                 .map(ResponseEntity::ok)
                 .orElseThrow(() -> new SimulationDomainException("Simulation not found: " + id));
     }
 
     @PostMapping("/{id}/start")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> startSimulation(
             @PathVariable UUID id,
             @RequestBody(required = false) StartSimulationRequest request) {
         Simulation sim = simulationRepository.findById(id)
+                .or(() -> {
+                    if (DEFAULT_SIMULATION_ID.equals(id)) {
+                        Simulation defaultSim = Simulation.builder()
+                                .id(DEFAULT_SIMULATION_ID)
+                                .name("Mumbai - Ahmedabad Transit & High-Speed Corridor")
+                                .status(SimulationStatus.CREATED)
+                                .clockMode(ClockMode.REAL_TIME)
+                                .speedFactor(1.0)
+                                .seed(42L)
+                                .simulationTime(Instant.now())
+                                .build();
+                        return java.util.Optional.of(simulationRepository.save(defaultSim));
+                    }
+                    return java.util.Optional.empty();
+                })
                 .orElseThrow(() -> new SimulationDomainException("Simulation not found: " + id));
 
         Instant startTime = (request != null && request.startTime() != null) ? request.startTime() : Instant.now();
@@ -83,24 +116,28 @@ public class SimulationController {
     }
 
     @PostMapping("/{id}/pause")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> pauseSimulation(@PathVariable UUID id) {
         simulationEngine.pauseSimulation();
         return ResponseEntity.ok(simulationRepository.findById(id).orElseThrow());
     }
 
     @PostMapping("/{id}/resume")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> resumeSimulation(@PathVariable UUID id) {
         simulationEngine.resumeSimulation();
         return ResponseEntity.ok(simulationRepository.findById(id).orElseThrow());
     }
 
     @PostMapping("/{id}/stop")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> stopSimulation(@PathVariable UUID id) {
         simulationEngine.stopSimulation();
         return ResponseEntity.ok(simulationRepository.findById(id).orElseThrow());
     }
 
     @PostMapping("/{id}/speed")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Simulation> setSpeed(
             @PathVariable UUID id,
             @Valid @RequestBody SetSpeedRequest request) {
@@ -109,9 +146,26 @@ public class SimulationController {
     }
 
     @PostMapping("/{id}/generate")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<GenerationRun> generateTrains(
             @PathVariable UUID id,
             @Valid @RequestBody GenerateTrainsRequest request) {
+        if (!simulationRepository.existsById(id)) {
+            if (DEFAULT_SIMULATION_ID.equals(id)) {
+                simulationRepository.save(Simulation.builder()
+                        .id(DEFAULT_SIMULATION_ID)
+                        .name("Mumbai - Ahmedabad Transit & High-Speed Corridor")
+                        .status(SimulationStatus.CREATED)
+                        .clockMode(ClockMode.REAL_TIME)
+                        .speedFactor(1.0)
+                        .seed(request.seed() != null ? request.seed() : 42L)
+                        .simulationTime(Instant.now())
+                        .build());
+            } else {
+                throw new SimulationDomainException("Simulation not found: " + id);
+            }
+        }
+
         GenerationMode mode = request.mode() != null ? request.mode() : GenerationMode.ON;
         long seed = request.seed() != null ? request.seed() : 42L;
 

@@ -52,8 +52,10 @@ public class RequestLoggingFilter extends OncePerRequestFilter {
         }
 
         try {
+            com.railconnect.common.context.CorrelationContext.setCorrelationId(correlationId);
             filterChain.doFilter(request, response);
         } finally {
+            com.railconnect.common.context.CorrelationContext.clear();
             long duration = System.currentTimeMillis() - startTime;
             int status = response.getStatus();
             if (!isActuator) {

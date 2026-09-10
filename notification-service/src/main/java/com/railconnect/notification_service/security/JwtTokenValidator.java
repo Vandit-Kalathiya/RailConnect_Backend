@@ -26,7 +26,7 @@ public class JwtTokenValidator {
     private static final Logger log = LoggerFactory.getLogger(JwtTokenValidator.class);
     private static final int MIN_KEY_BYTES = 64; // 512 bits for HS512
 
-    @Value("${railconnect.jwt.secret:UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=}")
+    @Value("${railconnect.jwt.secret}")
     private String primarySecretConfig;
 
     @Value("${railconnect.jwt.previous-secret:}")

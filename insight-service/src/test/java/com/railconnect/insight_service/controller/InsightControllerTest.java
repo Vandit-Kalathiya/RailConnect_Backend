@@ -60,6 +60,9 @@ class InsightControllerTest {
     @Mock
     private AiChatService aiChatService;
 
+    @Mock
+    private com.railconnect.insight_service.ai.rag.KnowledgeBaseIngestionService ingestionService;
+
     @InjectMocks
     private InsightController insightController;
 
@@ -160,5 +163,16 @@ class InsightControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.summary").value("Network operates at 88% occupancy"))
                 .andExpect(jsonPath("$.data.networkEfficiencyScore").value(0.92));
+    }
+
+    @Test
+    void testReingestKnowledgeBaseEndpoint() throws Exception {
+        when(ingestionService.ingestKnowledgeBase(true)).thenReturn(3);
+
+        mockMvc.perform(post("/api/v1/ai/rag/reingest?force=true"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.ingestedDocuments").value(3))
+                .andExpect(jsonPath("$.data.status").value("SUCCESS"));
     }
 }

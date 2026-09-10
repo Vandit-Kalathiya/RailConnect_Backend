@@ -20,6 +20,7 @@ target/
 .mvn/.pom_cache/
 hs_err_pid*
 replay_pid*
+.jqwik-database
 
 # -------------------------------------------------------------------------
 # IDEs & Code Editors

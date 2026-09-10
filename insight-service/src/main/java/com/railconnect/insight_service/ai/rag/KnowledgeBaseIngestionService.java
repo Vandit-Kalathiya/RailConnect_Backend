@@ -12,60 +12,99 @@ import org.springframework.boot.ApplicationRunner;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
-import org.springframework.stereotype.Component;
+import org.springframework.data.redis.core.StringRedisTemplate;
+import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Seeds the Qdrant {@link VectorStore} with RailConnect's railway knowledge base
- * (refund/cancellation policy, station facilities, operations glossary) on startup, so the
- * AI Concierge can ground policy/informational answers via {@code QuestionAnswerAdvisor}
- * (see {@code AiChatService}) instead of hallucinating them.
+ * (refund/cancellation policy, station facilities, operations glossary).
  * <p>
- * Each source file is loaded as a single {@link Document} keyed by a stable id derived from
- * its filename, so re-running on startup upserts rather than duplicates the collection.
+ * Implements idempotent one-time ingestion: checks Redis key
+ * {@code railconnect:insight:rag:knowledge_ingested} on startup and skips re-ingestion
+ * unless explicitly forced or triggered via the {@link #ingestKnowledgeBase(boolean)} API.
  */
-@Component
+@Service
 public class KnowledgeBaseIngestionService implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBaseIngestionService.class);
     private static final String KNOWLEDGE_LOCATION_PATTERN = "classpath:knowledge/*.md";
+    private static final String REDIS_INGESTION_FLAG = "railconnect:insight:rag:knowledge_ingested";
+    private static final int EXPECTED_VECTOR_DIM = 1536;
+
+    private static final AtomicBoolean IN_MEMORY_INGESTED = new AtomicBoolean(false);
 
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final ObjectProvider<EmbeddingModel> embeddingModelProvider;
+    private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
     private final AiProperties aiProperties;
 
     public KnowledgeBaseIngestionService(ObjectProvider<VectorStore> vectorStoreProvider,
                                          ObjectProvider<EmbeddingModel> embeddingModelProvider,
+                                         ObjectProvider<StringRedisTemplate> redisTemplateProvider,
                                          AiProperties aiProperties) {
         this.vectorStoreProvider = vectorStoreProvider;
         this.embeddingModelProvider = embeddingModelProvider;
+        this.redisTemplateProvider = redisTemplateProvider;
         this.aiProperties = aiProperties;
     }
 
     @Override
     public void run(ApplicationArguments args) {
         if (!aiProperties.getFeatures().isRagEnabled()) {
+            log.info("RAG feature is disabled in configuration. Skipping knowledge base ingestion.");
             return;
         }
+
+        boolean forceReingest = aiProperties.getFeatures().isRagReingestOnStartup();
+        ingestKnowledgeBase(forceReingest);
+    }
+
+    /**
+     * Ingests railway policy documents into the Qdrant vector store.
+     *
+     * @param force if true, bypasses the one-time ingestion check and re-seeds Qdrant
+     * @return number of documents successfully ingested
+     */
+    public synchronized int ingestKnowledgeBase(boolean force) {
+        if (!force && isAlreadyIngested()) {
+            log.info("RAG railway knowledge base has already been ingested into Qdrant vector store. Skipping re-ingestion.");
+            return 0;
+        }
+
         VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
         if (vectorStore == null) {
             log.info("RAG enabled but no VectorStore bean is available (Qdrant not reachable/configured) - skipping knowledge base ingestion.");
-            return;
+            return 0;
         }
 
         EmbeddingModel embeddingModel = embeddingModelProvider.getIfAvailable();
         if (embeddingModel == null) {
             log.info("RAG enabled but no EmbeddingModel bean is available - skipping knowledge base ingestion.");
-            return;
+            return 0;
         }
 
+        int targetDimension = embeddingModel.dimensions() > 0 ? embeddingModel.dimensions() : EXPECTED_VECTOR_DIM;
+        try {
+            float[] probe = embeddingModel.embed("railconnect health probe");
+            if (probe == null || probe.length != targetDimension) {
+                log.warn("RAG knowledge base ingestion skipped: configured EmbeddingModel returned vector with dimension {} (expected: {}).",
+                        probe != null ? probe.length : 0, targetDimension);
+                return 0;
+            }
+        } catch (Exception probeEx) {
+            log.info("RAG knowledge base ingestion skipped: EmbeddingModel is not reachable/active ({}) - service operates without vector store pre-seeding.", probeEx.getMessage());
+            return 0;
+        }
+
+        int totalIngested = 0;
         try {
             Resource[] resources = new PathMatchingResourcePatternResolver().getResources(KNOWLEDGE_LOCATION_PATTERN);
-            int totalIngested = 0;
             for (Resource resource : resources) {
                 List<Document> rawDocuments = new TextReader(resource).get();
                 List<Document> validDocuments = new ArrayList<>();
@@ -76,39 +115,67 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
                         continue;
                     }
 
-                    try {
-                        float[] embedding = embeddingModel.embed(text);
-                        if (embedding.length == 0) {
-                            log.warn("Embedding model returned empty vector for {}, skipping document.", resource.getFilename());
-                            continue;
-                        }
+                    Map<String, Object> metadata = new HashMap<>(doc.getMetadata());
+                    metadata.put("source", resource.getFilename());
+                    metadata.put("category", "RAILWAY_POLICY");
+                    String stableId = java.util.UUID.nameUUIDFromBytes(
+                            ("knowledge:" + resource.getFilename()).getBytes(java.nio.charset.StandardCharsets.UTF_8)
+                    ).toString();
 
-                        Map<String, Object> metadata = new HashMap<>(doc.getMetadata());
-                        metadata.put("source", resource.getFilename());
-                        metadata.put("category", "RAILWAY_POLICY");
-                        String stableId = java.util.UUID.nameUUIDFromBytes(
-                                ("knowledge:" + resource.getFilename()).getBytes(java.nio.charset.StandardCharsets.UTF_8)
-                        ).toString();
-
-                        Document cleanDoc = Document.builder()
-                                .id(stableId)
-                                .text(text)
-                                .metadata(metadata)
-                                .build();
-                        validDocuments.add(cleanDoc);
-                    } catch (Exception embedEx) {
-                        log.warn("Could not compute embedding for {}: {}", resource.getFilename(), embedEx.getMessage());
-                    }
+                    Document cleanDoc = Document.builder()
+                            .id(stableId)
+                            .text(text)
+                            .metadata(metadata)
+                            .build();
+                    validDocuments.add(cleanDoc);
                 }
 
                 if (!validDocuments.isEmpty()) {
-                    vectorStore.add(validDocuments);
-                    totalIngested += validDocuments.size();
+                    try {
+                        vectorStore.add(validDocuments);
+                        totalIngested += validDocuments.size();
+                    } catch (Exception vsEx) {
+                        log.warn("VectorStore insertion failed for {}: {}", resource.getFilename(), vsEx.getMessage());
+                    }
                 }
             }
-            log.info("Ingested {} railway knowledge documents into the Qdrant vector store.", totalIngested);
+
+            if (totalIngested > 0) {
+                markAsIngested();
+                log.info("Successfully ingested {} railway knowledge documents into the Qdrant vector store.", totalIngested);
+            }
         } catch (Exception ex) {
             log.warn("Failed to ingest railway knowledge base into the vector store: {}", ex.getMessage());
+        }
+
+        return totalIngested;
+    }
+
+    private boolean isAlreadyIngested() {
+        if (IN_MEMORY_INGESTED.get()) {
+            return true;
+        }
+        try {
+            StringRedisTemplate redis = redisTemplateProvider.getIfAvailable();
+            if (redis != null && Boolean.TRUE.equals(redis.hasKey(REDIS_INGESTION_FLAG))) {
+                IN_MEMORY_INGESTED.set(true);
+                return true;
+            }
+        } catch (Exception e) {
+            log.debug("Could not check Redis for RAG ingestion flag: {}", e.getMessage());
+        }
+        return false;
+    }
+
+    private void markAsIngested() {
+        IN_MEMORY_INGESTED.set(true);
+        try {
+            StringRedisTemplate redis = redisTemplateProvider.getIfAvailable();
+            if (redis != null) {
+                redis.opsForValue().set(REDIS_INGESTION_FLAG, "true");
+            }
+        } catch (Exception e) {
+            log.debug("Could not write RAG ingestion flag to Redis: {}", e.getMessage());
         }
     }
 }

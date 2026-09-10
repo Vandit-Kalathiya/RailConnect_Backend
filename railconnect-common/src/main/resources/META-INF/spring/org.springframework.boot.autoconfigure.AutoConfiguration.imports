@@ -1,1 +1,2 @@
 com.railconnect.common.config.CommonSecurityAutoConfiguration
+com.railconnect.common.config.CommonWebAutoConfiguration

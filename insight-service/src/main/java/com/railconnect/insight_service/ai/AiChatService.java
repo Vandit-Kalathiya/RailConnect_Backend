@@ -16,6 +16,7 @@ import org.springframework.ai.openai.OpenAiChatModel;
 import org.springframework.ai.vectorstore.SearchRequest;
 import org.springframework.ai.vectorstore.VectorStore;
 import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 import java.util.Map;
@@ -41,13 +42,17 @@ public class AiChatService {
     private final SimpleLoggerAdvisor loggerAdvisor;
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider;
+    private final String geminiModel;
+    private final String openAiModel;
 
     public AiChatService(AiProperties aiProperties,
                           ObjectProvider<OpenAiChatModel> openAiChatModelProvider,
                           ObjectProvider<GoogleGenAiChatModel> googleGenAiChatModelProvider,
                           ChatMemory chatMemory,
                           ObjectProvider<VectorStore> vectorStoreProvider,
-                          ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider) {
+                          ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider,
+                          @Value("${spring.ai.google.genai.chat.options.model:gemini-3.5-flash}") String geminiModel,
+                          @Value("${spring.ai.openai.chat.options.model:gpt-4o-mini}") String openAiModel) {
         this.aiProperties = aiProperties;
         this.openAiChatModelProvider = openAiChatModelProvider;
         this.googleGenAiChatModelProvider = googleGenAiChatModelProvider;
@@ -55,6 +60,8 @@ public class AiChatService {
         this.loggerAdvisor = new SimpleLoggerAdvisor();
         this.vectorStoreProvider = vectorStoreProvider;
         this.semanticCacheAdvisorProvider = semanticCacheAdvisorProvider;
+        this.geminiModel = geminiModel;
+        this.openAiModel = openAiModel;
     }
 
     /** Conversational reply for the AI Concierge, with memory + RAG + semantic cache + tools. */
@@ -179,8 +186,8 @@ public class AiChatService {
         ProviderChoice active = primaryProvider();
         String activeProvider = active != null ? active.name() : "NONE";
         String activeModel = switch (activeProvider) {
-            case "GEMINI" -> aiProperties.getProviders().getGemini().getModel();
-            case "OPENAI" -> aiProperties.getProviders().getOpenai().getModel();
+            case "GEMINI" -> geminiModel;
+            case "OPENAI" -> openAiModel;
             default -> "none";
         };
 
@@ -189,10 +196,10 @@ public class AiChatService {
                 activeModel,
                 aiProperties.getProviders().getGemini().isEnabled(),
                 isGeminiAvailable(),
-                aiProperties.getProviders().getGemini().getModel(),
+                geminiModel,
                 aiProperties.getProviders().getOpenai().isEnabled(),
                 isOpenAiAvailable(),
-                aiProperties.getProviders().getOpenai().getModel(),
+                openAiModel,
                 "Priority: Gemini (when both enabled) > OpenAI > graceful failure",
                 Map.of(
                         "framework", "Spring AI 2.0 ChatClient & Advisors pipeline",

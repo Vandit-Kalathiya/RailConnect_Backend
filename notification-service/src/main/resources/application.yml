@@ -64,6 +64,10 @@ spring:
           writetimeout: 5000
 
 railconnect:
+  jwt:
+    secret: ${JWT_SIGNING_SECRET}
+    previous-secret: ${JWT_PREVIOUS_SECRET:}
+    secret-version: ${JWT_SECRET_VERSION:v1}
   mail:
     from: ${MAIL_FROM:noreply@railconnect.com}
     from-name: ${MAIL_FROM_NAME:RailConnect}

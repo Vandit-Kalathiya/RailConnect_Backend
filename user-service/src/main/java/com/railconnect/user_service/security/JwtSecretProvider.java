@@ -20,7 +20,7 @@ public class JwtSecretProvider {
     private static final Logger log = LoggerFactory.getLogger(JwtSecretProvider.class);
     private static final int MIN_KEY_BYTES = 64; // 512 bits for HS512
 
-    @Value("${railconnect.jwt.secret:}")
+    @Value("${railconnect.jwt.secret}")
     private String primarySecretConfig;
 
     @Value("${railconnect.jwt.previous-secret:}")

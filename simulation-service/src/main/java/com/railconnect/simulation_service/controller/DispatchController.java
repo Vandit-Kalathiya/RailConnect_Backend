@@ -32,13 +32,13 @@ import java.util.UUID;
 @RestController
 @RequestMapping("/api/v1/simulations/{simulationId}/dispatch")
 @RequiredArgsConstructor
-@RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
 public class DispatchController {
 
     private final CommandBus commandBus;
     private final DispatchDecisionRepository dispatchDecisionRepository;
 
     @PostMapping("/hold")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Void> holdTrain(
             @PathVariable UUID simulationId,
             @Valid @RequestBody ManualHoldRequest request) {
@@ -53,6 +53,7 @@ public class DispatchController {
     }
 
     @PostMapping("/release")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Void> releaseTrain(
             @PathVariable UUID simulationId,
             @Valid @RequestBody ManualReleaseRequest request) {
@@ -64,6 +65,7 @@ public class DispatchController {
     }
 
     @PostMapping("/platform")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Void> assignPlatform(
             @PathVariable UUID simulationId,
             @Valid @RequestBody ManualPlatformRequest request) {
@@ -75,6 +77,7 @@ public class DispatchController {
     }
 
     @PostMapping("/priority")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Void> changePriority(
             @PathVariable UUID simulationId,
             @Valid @RequestBody ManualPriorityRequest request) {
@@ -86,6 +89,7 @@ public class DispatchController {
     }
 
     @PostMapping("/delay")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_DISPATCHER})
     public ResponseEntity<Void> injectDelay(
             @PathVariable UUID simulationId,
             @Valid @RequestBody InjectDelayRequest request) {

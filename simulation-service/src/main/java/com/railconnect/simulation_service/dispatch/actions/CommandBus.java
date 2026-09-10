@@ -1,8 +1,8 @@
 package com.railconnect.simulation_service.dispatch.actions;
 
+import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.simulation_service.dispatch.DispatchActionType;
 import com.railconnect.simulation_service.dispatch.DispatchDecision;
-import com.railconnect.simulation_service.domain.exception.SimulationDomainException;
 import com.railconnect.simulation_service.domain.train.TrainLifecycleState;
 import com.railconnect.simulation_service.domain.train.TrainOperation;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.DispatchDecisionRepository;
@@ -14,7 +14,6 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.UUID;
 
@@ -37,7 +36,7 @@ public class CommandBus {
 
         UUID opId = cmd.targetOperationId();
         TrainOperation op = operationRepository.findById(opId)
-                .orElseThrow(() -> new SimulationDomainException("Train operation not found: " + opId));
+                .orElseThrow(() -> new ResourceNotFoundException("Train operation not found: " + opId));
 
         TrainRuntimeState runtimeState = trainRuntimeManager.get(opId);
 

@@ -375,7 +375,7 @@ GET /api/v1/simulations/e9b2512f-65cb-44df-a292-6ca0fe155a01/passenger/stations/
       "status": "DELAYED"
     }
   ],
-  "departures": [ ... ]
+  "departures": [ "..." ]
 }
 ```
 

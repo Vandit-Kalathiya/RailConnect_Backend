@@ -9,6 +9,7 @@ import com.railconnect.simulation_service.domain.train.TrainLifecycleState;
 import com.railconnect.simulation_service.domain.train.TrainOperation;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.GenerationRunRepository;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.ScheduleStopRepository;
+import com.railconnect.simulation_service.infrastructure.persistence.repository.SimulationRepository;
 import com.railconnect.simulation_service.infrastructure.persistence.repository.TrainOperationRepository;
 import com.railconnect.simulation_service.scheduling.conflict.Conflict;
 import com.railconnect.simulation_service.scheduling.conflict.ConflictResolver;
@@ -36,16 +37,36 @@ public class TrainGenerationService {
     private final TrainOperationRepository operationRepository;
     private final ScheduleStopRepository scheduleStopRepository;
     private final GenerationRunRepository runRepository;
+    private final SimulationRepository simulationRepository;
 
     private final RouteGenerator routeGenerator;
     private final TimetableCalculator timetableCalculator;
     private final ConflictValidator conflictValidator;
     private final ConflictResolver conflictResolver;
 
+    private static final UUID DEFAULT_SIMULATION_ID = UUID.fromString("a0000000-0000-4000-8000-000000000001");
+
     @Transactional
     public GenerationRun runGeneration(UUID simulationId, int horizonDays, GenerationMode mode, long seed) {
         log.info("Starting train generation job: simulationId={}, horizonDays={}, mode={}, seed={}",
                 simulationId, horizonDays, mode, seed);
+
+        if (simulationId != null && !simulationRepository.existsById(simulationId)) {
+            if (DEFAULT_SIMULATION_ID.equals(simulationId)) {
+                simulationRepository.save(com.railconnect.simulation_service.domain.simulation.Simulation.builder()
+                        .id(DEFAULT_SIMULATION_ID)
+                        .name("Mumbai - Ahmedabad Transit & High-Speed Corridor")
+                        .status(com.railconnect.simulation_service.domain.simulation.SimulationStatus.CREATED)
+                        .clockMode(com.railconnect.simulation_service.domain.simulation.ClockMode.REAL_TIME)
+                        .speedFactor(1.0)
+                        .seed(seed)
+                        .simulationTime(java.time.Instant.now())
+                        .build());
+                log.info("Auto-initialized default simulation for generation run: {}", DEFAULT_SIMULATION_ID);
+            } else {
+                throw new com.railconnect.simulation_service.domain.exception.SimulationDomainException("Simulation not found: " + simulationId);
+            }
+        }
 
         GenerationRun run = GenerationRun.start(simulationId, mode, seed);
         run = runRepository.save(run);

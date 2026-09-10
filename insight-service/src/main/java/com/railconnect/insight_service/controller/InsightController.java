@@ -31,7 +31,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.railconnect.insight_service.ai.rag.KnowledgeBaseIngestionService;
+
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/ai")
@@ -43,19 +46,22 @@ public class InsightController {
     private final RecommendationService recommendationService;
     private final AnalyticsService analyticsService;
     private final AiChatService aiChatService;
+    private final KnowledgeBaseIngestionService ingestionService;
 
     public InsightController(AiConciergeService conciergeService,
                              PricingPredictionService pricingService,
                              DelayPredictionService delayService,
                              RecommendationService recommendationService,
                              AnalyticsService analyticsService,
-                             AiChatService aiChatService) {
+                             AiChatService aiChatService,
+                             KnowledgeBaseIngestionService ingestionService) {
         this.conciergeService = conciergeService;
         this.pricingService = pricingService;
         this.delayService = delayService;
         this.recommendationService = recommendationService;
         this.analyticsService = analyticsService;
         this.aiChatService = aiChatService;
+        this.ingestionService = ingestionService;
     }
 
     @GetMapping("/providers/status")
@@ -145,5 +151,19 @@ public class InsightController {
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         AiOperationalInsightDto insights = analyticsService.getAiOperationalInsights();
         return ResponseEntity.ok(ApiResponse.success(insights, "AI Operational insights generated successfully", correlationId));
+    }
+
+    @PostMapping("/rag/reingest")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    public ResponseEntity<ApiResponse<Map<String, Object>>> reingestKnowledgeBase(
+            @RequestParam(required = false, defaultValue = "true") boolean force,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        int ingestedCount = ingestionService.ingestKnowledgeBase(force);
+        Map<String, Object> payload = Map.of(
+                "ingestedDocuments", ingestedCount,
+                "forced", force,
+                "status", ingestedCount > 0 ? "SUCCESS" : "SKIPPED_OR_UP_TO_DATE"
+        );
+        return ResponseEntity.ok(ApiResponse.success(payload, "Knowledge base re-ingestion processed successfully", correlationId));
     }
 }
