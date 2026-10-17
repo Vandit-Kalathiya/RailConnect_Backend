@@ -62,6 +62,12 @@ public class GatewayRoutesConfig {
                               "/api/v1/catalog/**")
                         .uri(trainCatalogServiceUrl))
 
+                // Train Catalog Service - Seat Allocation Engine - Protected
+                .route("seat-allocation-route", r -> r
+                        .path("/api/v1/seat-allocations/**")
+                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
+                        .uri(trainCatalogServiceUrl))
+
                 // Booking Service - Protected
                 .route("booking-service-route", r -> r
                         .path("/api/v1/bookings/**")

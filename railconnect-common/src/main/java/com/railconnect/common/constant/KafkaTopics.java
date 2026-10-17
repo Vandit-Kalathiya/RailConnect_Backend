@@ -16,5 +16,6 @@ public final class KafkaTopics {
     public static final String NOTIFICATION_DLQ = "notification.dlq";
     public static final String BOOKING_DLQ = "booking.dlq";
     public static final String PAYMENT_DLQ = "payment.dlq";
+    public static final String PAYMENT_WEBHOOK_EVENTS = "payment.webhook.events";
 }
 

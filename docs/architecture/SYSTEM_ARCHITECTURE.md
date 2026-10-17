@@ -48,7 +48,7 @@ graph TD
 | **`user-service`** | `4001` | `railconnect_users` | Centralized identity, HS512 JWT, AES-GCM TOTP MFA, dynamic RBAC, master passenger list |
 | **`train-catalog-service`** | `4002` | `railconnect_train_catalogs` | Static stations, trains, routes, coach layouts, seat pricing, inventory caching |
 | **`booking-service`** | `4003` | `railconnect_bookings` | 10-digit PNR lifecycle, Tatkal booking rules, RAC/Waitlist promotion engine, booking saga |
-| **`payment-service`** | `4004` | `railconnect_payments` | Stripe & Razorpay gateway adapters, idempotency locks, refund processing |
+| **`payment-service`** | `4004` | `railconnect_payments` | Cashfree & Razorpay gateway adapters, idempotency locks, refund processing |
 | **`notification-service`** | `4005` | `railconnect_notifications` | Email, SMS, Web Push, Kafka event consumer, user in-app notification inbox |
 | **`feedback-service`** | `4006` | `railconnect_feedbacks` | Ratings, reviews, sentiment scoring, moderation workflows |
 | **`insight-service`** | `4007` | `railconnect_insights` | Spring AI conversational concierge, dynamic pricing models, delay forecasting |

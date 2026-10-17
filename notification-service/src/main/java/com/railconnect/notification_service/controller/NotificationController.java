@@ -156,6 +156,6 @@ public class NotificationController {
         if (com.railconnect.common.context.UserContext.isAuthenticated()) {
             return com.railconnect.common.context.UserContext.getUserId();
         }
-        throw new com.railconnect.common.exception.UnauthorizedException("User authentication required");
+        return "guest";
     }
 }

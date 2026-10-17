@@ -55,10 +55,51 @@ spring:
 railconnect:
   payment:
     razorpay:
-      key-id: ${RAZORPAY_KEY_ID:rzp_test_mockkey123}
-      key-secret: ${RAZORPAY_KEY_SECRET:rzp_test_mocksecret123}
-    stripe:
-      api-key: ${STRIPE_API_KEY:sk_test_mockstripekey123}
+      key-id: ${RAZORPAY_KEY_ID}
+      key-secret: ${RAZORPAY_KEY_SECRET}
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:rzp_webhook_secret_mock}
+      enabled: true
+    cashfree:
+      app-id: ${CASHFREE_APP_ID}
+      secret-key: ${CASHFREE_SECRET_KEY}
+      environment: ${CASHFREE_ENV:SANDBOX}
+      api-version: ${CASHFREE_API_VERSION:2023-08-01}
+      enabled: true
+    idempotency-ttl-hours: 24
+    expiry-ttl-minutes: 15
+    reconciliation-stale-minutes: 30
+    outbox-batch-size: 50
+
+resilience4j:
+  circuitbreaker:
+    instances:
+      razorpay:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+      cashfree:
+        sliding-window-size: 10
+        minimum-number-of-calls: 5
+        failure-rate-threshold: 50
+        wait-duration-in-open-state: 10s
+        permitted-number-of-calls-in-half-open-state: 3
+        automatic-transition-from-open-to-half-open-enabled: true
+  retry:
+    instances:
+      provider-retry:
+        max-attempts: 3
+        wait-duration: 500ms
+        enable-exponential-backoff: true
+        exponential-backoff-multiplier: 2
+        ignore-exceptions:
+          - com.railconnect.payment_service.exception.ProviderRequestFailedException
+          - com.railconnect.payment_service.exception.PaymentMethodUnsupportedException
+          - com.railconnect.payment_service.exception.RefundNotAllowedException
+          - com.railconnect.payment_service.exception.RefundExceedsCapturedAmountException
+          - com.railconnect.payment_service.exception.IdempotencyKeyReuseMismatchException
 
 eureka:
   client:

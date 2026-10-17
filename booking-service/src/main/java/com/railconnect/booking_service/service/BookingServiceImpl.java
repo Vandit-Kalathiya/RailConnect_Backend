@@ -29,6 +29,8 @@ import java.time.Instant;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.time.format.DateTimeParseException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.UUID;
@@ -60,6 +62,33 @@ public class BookingServiceImpl implements BookingService {
     @Override
     @Transactional
     public BookingDto createBooking(String userId, CreateBookingRequest request) {
+        ZoneId istZone = ZoneId.of("Asia/Kolkata");
+        LocalDate today = LocalDate.now(istZone);
+
+        // Date and Time Validations
+        if (request.getTravelDate().isBefore(today)) {
+            throw new BusinessRuleException("Cannot book ticket for a past travel date: " + request.getTravelDate());
+        }
+
+        if (request.getTravelDate().isEqual(today) && request.getDepartureTime() != null && !request.getDepartureTime().isBlank()) {
+            try {
+                String depTimeStr = request.getDepartureTime().trim();
+                LocalTime depTime;
+                if (depTimeStr.length() == 5) {
+                    depTime = LocalTime.parse(depTimeStr);
+                } else if (depTimeStr.length() >= 8) {
+                    depTime = LocalTime.parse(depTimeStr.substring(0, 8));
+                } else {
+                    depTime = LocalTime.parse(depTimeStr);
+                }
+                LocalTime nowTime = LocalTime.now(istZone);
+                if (depTime.isBefore(nowTime)) {
+                    throw new BusinessRuleException("Train " + request.getTrainNumber() + " has already departed at " + depTime + ". Ticket booking is closed.");
+                }
+            } catch (DateTimeParseException ignored) {
+            }
+        }
+
         // Tatkal Validation Rules
         if ("TATKAL".equalsIgnoreCase(request.getQuota()) || "PREMIUM_TATKAL".equalsIgnoreCase(request.getQuota())) {
             if (request.getPassengers().size() > 4) {
@@ -266,8 +295,9 @@ public class BookingServiceImpl implements BookingService {
     }
 
     private void validateTatkalBookingWindow(LocalDate travelDate, String travelClass) {
-        LocalDate today = LocalDate.now();
-        LocalTime now = LocalTime.now();
+        ZoneId istZone = ZoneId.of("Asia/Kolkata");
+        LocalDate today = LocalDate.now(istZone);
+        LocalTime now = LocalTime.now(istZone);
 
         // Tatkal opens 1 day prior to journey date
         if (travelDate.isAfter(today.plusDays(1))) {

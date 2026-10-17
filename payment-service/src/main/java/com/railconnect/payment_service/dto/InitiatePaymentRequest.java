@@ -20,7 +20,7 @@ public class InitiatePaymentRequest {
 
     private String currency = "INR";
 
-    @NotBlank(message = "Payment gateway is required (RAZORPAY, STRIPE, MOCK)")
+    @NotBlank(message = "Payment gateway is required (RAZORPAY, CASHFREE, MOCK)")
     private String paymentGateway;
 
     private String idempotencyKey;

@@ -23,6 +23,7 @@ import java.util.Collections;
 import java.util.Optional;
 
 import static org.junit.jupiter.api.Assertions.*;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.*;
@@ -60,6 +61,9 @@ class InventoryServiceTest {
         sampleTrain = new Train("train-1", "12951", "Rajdhani Express", "SUPERFAST", "NDLS", "MMCT", "DAILY");
         travelDate = LocalDate.now().plusDays(5);
         sampleInventory = new Inventory("inv-1", sampleTrain, travelDate, "3A", 72, 10, 20);
+
+        lenient().when(trainRepository.findByTrainNumber(any())).thenReturn(Optional.of(sampleTrain));
+        lenient().when(trainRepository.findById(any())).thenReturn(Optional.of(sampleTrain));
     }
 
     @Test

@@ -8,8 +8,14 @@ import org.slf4j.LoggerFactory;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+/**
+ * Publishes payment domain events to Kafka.
+ * Used by {@link com.railconnect.payment_service.service.PaymentOrchestrationService},
+ * {@link com.railconnect.payment_service.service.RefundOrchestrator}, and
+ * {@link com.railconnect.payment_service.service.WebhookIngestionService} via direct injection.
+ */
 @Component
-public class PaymentEventProducer implements PaymentEventPublisher {
+public class PaymentEventProducer {
 
     private static final Logger log = LoggerFactory.getLogger(PaymentEventProducer.class);
     private static final String SOURCE = "payment-service";
@@ -20,27 +26,22 @@ public class PaymentEventProducer implements PaymentEventPublisher {
         this.kafkaTemplate = kafkaTemplate;
     }
 
-    @Override
     public void publishPaymentInitiated(String paymentId, Object payload) {
         publish("PaymentInitiated", paymentId, payload);
     }
 
-    @Override
     public void publishPaymentSucceeded(String pnr, Object payload) {
         publish("PaymentSucceeded", pnr, payload);
     }
 
-    @Override
     public void publishPaymentFailed(String pnr, Object payload) {
         publish("PaymentFailed", pnr, payload);
     }
 
-    @Override
     public void publishRefundInitiated(String refundId, Object payload) {
         publish("RefundInitiated", refundId, payload);
     }
 
-    @Override
     public void publishRefundCompleted(String refundId, Object payload) {
         publish("RefundCompleted", refundId, payload);
     }
@@ -48,11 +49,11 @@ public class PaymentEventProducer implements PaymentEventPublisher {
     private void publish(String eventType, String aggregateId, Object payload) {
         String correlationId = CorrelationContext.getCorrelationId();
         EventEnvelope<Object> envelope = EventEnvelope.of(eventType, SOURCE, correlationId, payload);
-
         try {
             if (kafkaTemplate != null) {
                 kafkaTemplate.send(KafkaTopics.PAYMENT_EVENTS, aggregateId, envelope);
-                log.info("Published event {} for aggregateId={} [correlationId={}]", eventType, aggregateId, correlationId);
+                log.info("Published event {} for aggregateId={} [correlationId={}]",
+                        eventType, aggregateId, correlationId);
             }
         } catch (Exception ex) {
             log.error("Failed to publish event {} for aggregateId={}", eventType, aggregateId, ex);

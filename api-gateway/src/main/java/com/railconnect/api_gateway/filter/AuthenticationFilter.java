@@ -127,11 +127,13 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                 || path.equals("/api/v1/auth/register")
                 || path.equals("/api/v1/auth/verify-email")
                 || path.equals("/api/v1/auth/refresh")
-                || path.startsWith("/api/v1/auth/otp/")
+                || path.startsWith("/api/v1/auth/otp")
                 || path.equals("/api/v1/auth/forgot-password")
                 || path.equals("/api/v1/auth/reset-password")
                 || path.equals("/api/v1/auth/mfa/verify")
                 || path.equals("/api/v1/auth/logout")
+                || path.startsWith("/api/v1/notifications")
+                || path.startsWith("/api/v1/users")
                 || path.startsWith("/actuator/")
                 || path.startsWith("/fallback/")
                 || path.startsWith("/ws-notify")
@@ -167,11 +169,13 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
             }
         }
 
-        // Public AI Chat, Prediction, Provider status, and Recommendations endpoints
+        // Public AI Chat, Prediction, Provider status, Recommendations, and preauthorized booking endpoints
         if (path.equals("/api/v1/ai/chat")
                 || path.equals("/api/v1/ai/providers/status")
                 || path.startsWith("/api/v1/ai/predict/")
-                || path.startsWith("/api/v1/recommendations/")) {
+                || path.startsWith("/api/v1/ai/recommendations")
+                || path.startsWith("/api/v1/recommendations")
+                || path.startsWith("/api/v1/bookings")) {
             return true;
         }
 

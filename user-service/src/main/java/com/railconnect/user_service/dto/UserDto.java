@@ -31,6 +31,12 @@ public class UserDto {
 
     public UserDto(String id, String email, String fullName, String phoneNumber, String profilePictureUrl,
                    LocalDate dateOfBirth, String gender, int totalBookings, Instant createdAt, Instant updatedAt) {
+        this(id, email, fullName, phoneNumber, profilePictureUrl, dateOfBirth, gender, totalBookings, createdAt, updatedAt, new ArrayList<>());
+    }
+
+    public UserDto(String id, String email, String fullName, String phoneNumber, String profilePictureUrl,
+                   LocalDate dateOfBirth, String gender, int totalBookings, Instant createdAt, Instant updatedAt,
+                   List<String> roles) {
         this.id = id;
         this.email = email;
         this.fullName = fullName;
@@ -41,6 +47,6 @@ public class UserDto {
         this.totalBookings = totalBookings;
         this.createdAt = createdAt;
         this.updatedAt = updatedAt;
-        this.roles = new ArrayList<>();
+        this.roles = roles != null ? roles : new ArrayList<>();
     }
 }

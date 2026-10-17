@@ -4,16 +4,17 @@ import com.railconnect.train_catalog_service.allocation.entity.SeatSegmentOccupa
 import com.railconnect.train_catalog_service.allocation.repository.SeatSegmentOccupancyRepository;
 import com.railconnect.train_catalog_service.entity.Coach;
 import com.railconnect.train_catalog_service.entity.Inventory;
-import com.railconnect.train_catalog_service.entity.Train;
 import com.railconnect.train_catalog_service.repository.CoachRepository;
 import com.railconnect.train_catalog_service.repository.InventoryRepository;
 import com.railconnect.train_catalog_service.repository.TrainRepository;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.redis.core.RedisTemplate;
 import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.ArrayList;
@@ -35,7 +36,27 @@ public class AvailabilitySnapshotProvider {
     private final CoachRepository coachRepository;
     private final TrainRepository trainRepository;
     private final InventoryRepository inventoryRepository;
+    private final SeatOccupancyInitializer occupancyInitializer;
     private final RedisTemplate<String, Object> redisTemplate;
+
+    @Autowired
+    public AvailabilitySnapshotProvider(
+        SeatSegmentOccupancyRepository occupancyRepository,
+        CoachRepository coachRepository,
+        TrainRepository trainRepository,
+        InventoryRepository inventoryRepository,
+        SeatOccupancyInitializer occupancyInitializer,
+        org.springframework.beans.factory.ObjectProvider<RedisTemplate<String, Object>> redisTemplateProvider
+    ) {
+        this.occupancyRepository = occupancyRepository;
+        this.coachRepository = coachRepository;
+        this.trainRepository = trainRepository;
+        this.inventoryRepository = inventoryRepository;
+        this.occupancyInitializer = occupancyInitializer != null
+            ? occupancyInitializer
+            : new SeatOccupancyInitializer(occupancyRepository, coachRepository, trainRepository);
+        this.redisTemplate = redisTemplateProvider != null ? redisTemplateProvider.getIfAvailable() : null;
+    }
 
     public AvailabilitySnapshotProvider(
         SeatSegmentOccupancyRepository occupancyRepository,
@@ -44,20 +65,21 @@ public class AvailabilitySnapshotProvider {
         InventoryRepository inventoryRepository,
         org.springframework.beans.factory.ObjectProvider<RedisTemplate<String, Object>> redisTemplateProvider
     ) {
-        this.occupancyRepository = occupancyRepository;
-        this.coachRepository = coachRepository;
-        this.trainRepository = trainRepository;
-        this.inventoryRepository = inventoryRepository;
-        this.redisTemplate = redisTemplateProvider.getIfAvailable();
+        this(
+            occupancyRepository,
+            coachRepository,
+            trainRepository,
+            inventoryRepository,
+            new SeatOccupancyInitializer(occupancyRepository, coachRepository, trainRepository),
+            redisTemplateProvider
+        );
     }
 
-    @Transactional
     public AvailabilitySnapshot build(String trainId, String trainOperationId, LocalDate travelDate, String travelClass) {
         List<SeatSegmentOccupancyEntity> entities = occupancyRepository.findByTrainOperationId(trainOperationId);
 
         if (entities.isEmpty()) {
-            log.info("No seat occupancy records found for operationId {}. Initializing from coach catalog...", trainOperationId);
-            entities = initializeOccupancyForOperation(trainId, trainOperationId, travelDate, travelClass);
+            entities = safelyInitializeOccupancy(trainId, trainOperationId, travelDate, travelClass);
         }
 
         Map<String, SeatSegmentOccupancy> occupancyBySeat = new ConcurrentHashMap<>();
@@ -87,8 +109,8 @@ public class AvailabilitySnapshotProvider {
             }
         }
 
-        // Compute capacity by class
-        Map<String, StatusCapacity> capacityByClass = computeCapacityByClass(trainId, travelDate, occupancyBySeat);
+        String resolvedTrainId = occupancyInitializer.resolveTrainId(trainId, trainOperationId);
+        Map<String, StatusCapacity> capacityByClass = computeCapacityByClass(resolvedTrainId, travelDate, occupancyBySeat);
 
         return new AvailabilitySnapshot(
             trainOperationId,
@@ -98,6 +120,45 @@ public class AvailabilitySnapshotProvider {
             Collections.unmodifiableMap(capacityByClass),
             Instant.now()
         );
+    }
+
+    private List<SeatSegmentOccupancyEntity> safelyInitializeOccupancy(
+        String trainId, String trainOperationId, LocalDate travelDate, String travelClass
+    ) {
+        String lockKey = "lock:seat_init:" + trainOperationId;
+        String lockToken = UUID.randomUUID().toString();
+        boolean redisLockAcquired = false;
+
+        try {
+            if (redisTemplate != null) {
+                try {
+                    Boolean acquired = redisTemplate.opsForValue().setIfAbsent(lockKey, lockToken, Duration.ofSeconds(10));
+                    redisLockAcquired = Boolean.TRUE.equals(acquired);
+                } catch (Exception e) {
+                    log.debug("Redis lock acquisition skipped or failed: {}", e.getMessage());
+                }
+            }
+
+            synchronized (("SEAT_INIT_" + trainOperationId).intern()) {
+                List<SeatSegmentOccupancyEntity> existing = occupancyRepository.findByTrainOperationId(trainOperationId);
+                if (!existing.isEmpty()) {
+                    return existing;
+                }
+                log.info("No seat occupancy records found for operationId {}. Initializing from coach catalog...", trainOperationId);
+                return occupancyInitializer.initializeOccupancyForOperation(trainId, trainOperationId, travelDate, travelClass);
+            }
+        } finally {
+            if (redisLockAcquired && redisTemplate != null) {
+                try {
+                    Object currentVal = redisTemplate.opsForValue().get(lockKey);
+                    if (lockToken.equals(currentVal)) {
+                        redisTemplate.delete(lockKey);
+                    }
+                } catch (Exception e) {
+                    log.debug("Failed to release Redis lock for {}: {}", lockKey, e.getMessage());
+                }
+            }
+        }
     }
 
     private Map<String, StatusCapacity> computeCapacityByClass(
@@ -140,87 +201,5 @@ public class AvailabilitySnapshotProvider {
         }
 
         return capacityMap;
-    }
-
-    private List<SeatSegmentOccupancyEntity> initializeOccupancyForOperation(
-        String trainId, String trainOperationId, LocalDate travelDate, String travelClass
-    ) {
-        List<Coach> coaches = coachRepository.findByTrainId(trainId);
-        List<SeatSegmentOccupancyEntity> created = new ArrayList<>();
-
-        if (coaches.isEmpty()) {
-            // Default fallback coaches if not configured
-            coaches = createDefaultCoaches(trainId, travelClass);
-        }
-
-        Instant now = Instant.now();
-
-        for (Coach coach : coaches) {
-            int totalSeats = coach.getTotalSeats() > 0 ? coach.getTotalSeats() : 72;
-            for (int s = 1; s <= totalSeats; s++) {
-                String berthType = determineBerthType(coach.getTravelClass(), s);
-                String position = determinePosition(coach.getTravelClass(), s);
-                boolean isAccessible = (s == 1 || s == 2) && "LOWER".equals(berthType);
-                boolean isNearLavatory = (s <= 4 || s >= totalSeats - 3);
-
-                SeatSegmentOccupancyEntity entity = new SeatSegmentOccupancyEntity(
-                    UUID.randomUUID().toString(),
-                    trainId,
-                    trainOperationId,
-                    travelDate,
-                    coach.getTravelClass(),
-                    coach.getId(),
-                    coach.getCoachNumber(),
-                    s,
-                    berthType,
-                    position,
-                    isAccessible,
-                    isNearLavatory,
-                    "SINGLE",
-                    new byte[0],
-                    now,
-                    now
-                );
-                created.add(entity);
-            }
-        }
-
-        return occupancyRepository.saveAll(created);
-    }
-
-    private List<Coach> createDefaultCoaches(String trainId, String travelClass) {
-        List<Coach> list = new ArrayList<>();
-        String cls = travelClass != null ? travelClass : "SLEEPER";
-        Train train = null;
-        if (trainRepository != null && trainId != null) {
-            train = trainRepository.findById(trainId).orElse(null);
-        }
-        list.add(new Coach(UUID.randomUUID().toString(), train, "S1", cls, 72));
-        list.add(new Coach(UUID.randomUUID().toString(), train, "S2", cls, 72));
-        return list;
-    }
-
-    private String determineBerthType(String travelClass, int seatNumber) {
-        if ("AC_CHAIR_CAR".equalsIgnoreCase(travelClass) || "EXECUTIVE_CHAIR_CAR".equalsIgnoreCase(travelClass) || "SECOND_SEATING".equalsIgnoreCase(travelClass)) {
-            return "CHAIR";
-        }
-        int mod = seatNumber % 8;
-        return switch (mod) {
-            case 1, 4 -> "LOWER";
-            case 2, 5 -> "MIDDLE";
-            case 3, 6 -> "UPPER";
-            case 7 -> "SIDE_LOWER";
-            case 0 -> "SIDE_UPPER";
-            default -> "LOWER";
-        };
-    }
-
-    private String determinePosition(String travelClass, int seatNumber) {
-        if ("AC_CHAIR_CAR".equalsIgnoreCase(travelClass) || "SECOND_SEATING".equalsIgnoreCase(travelClass)) {
-            int mod = seatNumber % 6;
-            return (mod == 1 || mod == 0) ? "WINDOW" : "AISLE";
-        }
-        int mod = seatNumber % 8;
-        return (mod == 1 || mod == 4 || mod == 7) ? "WINDOW" : "AISLE";
     }
 }

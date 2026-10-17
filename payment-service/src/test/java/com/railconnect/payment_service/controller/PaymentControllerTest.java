@@ -1,14 +1,17 @@
 package com.railconnect.payment_service.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fasterxml.jackson.datatype.jsr310.JavaTimeModule;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.exception.GlobalExceptionHandler;
 import com.railconnect.payment_service.dto.InitiatePaymentRequest;
 import com.railconnect.payment_service.dto.InitiatePaymentResponse;
 import com.railconnect.payment_service.dto.PaymentDto;
 import com.railconnect.payment_service.dto.VerifyPaymentRequest;
-import com.railconnect.payment_service.service.PaymentService;
+import com.railconnect.payment_service.service.PaymentOrchestrationService;
+import com.railconnect.payment_service.service.RefundOrchestrator;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.InjectMocks;
@@ -34,12 +37,16 @@ class PaymentControllerTest {
     private MockMvc mockMvc;
 
     @Mock
-    private PaymentService paymentService;
+    private PaymentOrchestrationService orchestrationService;
+
+    @Mock
+    private RefundOrchestrator refundOrchestrator;
 
     @InjectMocks
     private PaymentController paymentController;
 
-    private final ObjectMapper objectMapper = new ObjectMapper();
+    private final ObjectMapper objectMapper = new ObjectMapper()
+            .registerModule(new JavaTimeModule());
 
     @BeforeEach
     void setUp() {
@@ -49,37 +56,64 @@ class PaymentControllerTest {
     }
 
     @Test
+    @DisplayName("POST /api/v1/payments — initiates payment and returns 201")
     void testInitiatePayment() throws Exception {
         InitiatePaymentRequest request = new InitiatePaymentRequest(
                 "booking-1", "2849102847", BigDecimal.valueOf(1850.00), "INR", "RAZORPAY", "idem-123"
         );
         InitiatePaymentResponse response = new InitiatePaymentResponse(
-                "pay-1", "booking-1", "2849102847", BigDecimal.valueOf(1850.00), "INR", "RAZORPAY", "order_123", "INITIATED"
+                "pay-1", "booking-1", "2849102847",
+                BigDecimal.valueOf(1850.00), "INR", "RAZORPAY", "order_123", "PENDING"
         );
 
-        when(paymentService.initiatePayment(eq("user-1"), any(InitiatePaymentRequest.class)))
+        when(orchestrationService.initiatePayment(any(InitiatePaymentRequest.class), eq("idem-123"), eq("user-1")))
                 .thenReturn(response);
 
-        mockMvc.perform(post("/api/v1/payments/initiate")
+        mockMvc.perform(post("/api/v1/payments")
                         .header(SecurityConstants.USER_ID_HEADER, "user-1")
+                        .header("Idempotency-Key", "idem-123")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.paymentId").value("pay-1"))
                 .andExpect(jsonPath("$.data.gatewayOrderId").value("order_123"));
     }
 
     @Test
+    @DisplayName("POST /api/v1/payments/initiate alias — also returns 201")
+    void testInitiatePaymentAlias() throws Exception {
+        InitiatePaymentRequest request = new InitiatePaymentRequest(
+                "booking-2", "1234567890", BigDecimal.valueOf(500.00), "INR", "CASHFREE", "idem-456"
+        );
+        InitiatePaymentResponse response = new InitiatePaymentResponse(
+                "pay-2", "booking-2", "1234567890",
+                BigDecimal.valueOf(500.00), "INR", "CASHFREE", "order_cf_456", "PENDING"
+        );
+
+        when(orchestrationService.initiatePayment(any(InitiatePaymentRequest.class), eq("idem-456"), eq("user-2")))
+                .thenReturn(response);
+
+        mockMvc.perform(post("/api/v1/payments/initiate")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-2")
+                        .header("Idempotency-Key", "idem-456")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(request)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.data.gatewayOrderId").value("order_cf_456"));
+    }
+
+    @Test
+    @DisplayName("POST /api/v1/payments/verify — returns 200 with CAPTURED status")
     void testVerifyPayment() throws Exception {
         VerifyPaymentRequest request = new VerifyPaymentRequest("pay-1", "pay_rzp_123", "sig_123");
         PaymentDto response = new PaymentDto(
                 "pay-1", "booking-1", "2849102847", "user-1",
-                BigDecimal.valueOf(1850.00), "INR", "RAZORPAY", "order_123", "pay_rzp_123", "SUCCESS", "CARD",
+                BigDecimal.valueOf(1850.00), "INR", "RAZORPAY",
+                "order_123", "pay_rzp_123", "CAPTURED", "CARD",
                 Instant.now(), Instant.now()
         );
 
-        when(paymentService.verifyPayment(eq("user-1"), any(VerifyPaymentRequest.class)))
+        when(orchestrationService.verifyPayment(eq("user-1"), any(VerifyPaymentRequest.class)))
                 .thenReturn(response);
 
         mockMvc.perform(post("/api/v1/payments/verify")
@@ -88,6 +122,6 @@ class PaymentControllerTest {
                         .content(objectMapper.writeValueAsString(request)))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
-                .andExpect(jsonPath("$.data.status").value("SUCCESS"));
+                .andExpect(jsonPath("$.data.status").value("CAPTURED"));
     }
 }

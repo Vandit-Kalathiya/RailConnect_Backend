@@ -15,7 +15,7 @@ RailConnect is an enterprise distributed railway reservation, operations, and re
 | **user-service** | 4001 | `railconnect_users` | Authentication, JWT, MFA, profile management |
 | **train-catalog-service** | 4002 | `railconnect_train_catalogs` | Static train routes, schedules, stations, and seat pricing |
 | **booking-service** | 4003 | `railconnect_bookings` | PNR reservations, ticket lifecycle, RAC/WL queues |
-| **payment-service** | 4004 | `railconnect_payments` | Payment processing, Stripe/Razorpay webhooks, refunds |
+| **payment-service** | 4004 | `railconnect_payments` | Payment processing, Cashfree/Razorpay webhooks, refunds |
 | **notification-service** | 4005 | `railconnect_notifications` | Email, SMS, Web Push, Kafka event consumer |
 | **feedback-service** | 4006 | `railconnect_feedbacks` | Ratings, reviews, sentiment analysis |
 | **insight-service** | 4007 | `railconnect_insights` | BI analytics, demand forecasting, ML models |

@@ -60,8 +60,8 @@ public class InventoryServiceImpl implements InventoryService {
 
     @Override
     @Transactional
-    public AvailabilityResponse checkAvailability(String trainId, LocalDate travelDate, String travelClass) {
-        Inventory inventory = getOrInitializeInventory(trainId, travelDate, travelClass);
+    public AvailabilityResponse checkAvailability(String trainNumber, LocalDate travelDate, String travelClass) {
+        Inventory inventory = getOrInitializeInventory(trainNumber, travelDate, travelClass);
 
         String status;
         if (inventory.getAvailableSeats() > 0) {
@@ -75,7 +75,7 @@ public class InventoryServiceImpl implements InventoryService {
         }
 
         return new AvailabilityResponse(
-                trainId,
+                trainNumber,
                 travelDate,
                 travelClass,
                 status,
@@ -88,7 +88,12 @@ public class InventoryServiceImpl implements InventoryService {
     @Override
     @Transactional
     public HoldSeatResponse holdSeat(HoldSeatRequest request) {
-        Inventory inventory = inventoryRepository.findForUpdate(request.getTrainId(), request.getTravelDate(), request.getTravelClass())
+        // Resolve train number -> UUID for all inventory/coach queries
+        Train train = trainRepository.findByTrainNumber(request.getTrainId())
+                .orElseThrow(() -> new ResourceNotFoundException("Train", "trainNumber", request.getTrainId()));
+        String trainUuid = train.getId();
+
+        Inventory inventory = inventoryRepository.findForUpdate(trainUuid, request.getTravelDate(), request.getTravelClass())
                 .orElseGet(() -> getOrInitializeInventory(request.getTrainId(), request.getTravelDate(), request.getTravelClass()));
 
         int count = request.getPassengerCount();
@@ -102,7 +107,7 @@ public class InventoryServiceImpl implements InventoryService {
 
             // Allocate sequential seat numbers
             int startSeat = inventory.getTotalSeats() - inventory.getAvailableSeats() - count + 1;
-            List<Coach> coaches = coachRepository.findByTrainIdAndTravelClass(request.getTrainId(), request.getTravelClass());
+            List<Coach> coaches = coachRepository.findByTrainIdAndTravelClass(trainUuid, request.getTravelClass());
             String coachPrefix = !coaches.isEmpty() ? coaches.get(0).getCoachNumber() : "B1";
             for (int i = 0; i < count; i++) {
                 allocatedSeats.add(coachPrefix + "-" + (startSeat + i));
@@ -287,13 +292,16 @@ public class InventoryServiceImpl implements InventoryService {
         }
     }
 
-    private Inventory getOrInitializeInventory(String trainId, LocalDate travelDate, String travelClass) {
-        return inventoryRepository.findByTrainIdAndTravelDateAndTravelClass(trainId, travelDate, travelClass)
-                .orElseGet(() -> {
-                    Train train = trainRepository.findById(trainId)
-                            .orElseThrow(() -> new ResourceNotFoundException("Train", "id", trainId));
+    private Inventory getOrInitializeInventory(String trainNumber, LocalDate travelDate, String travelClass) {
+        // trainNumber is the human-readable train number (e.g. "20902"), or fallback to UUID primary key.
+        Train train = trainRepository.findByTrainNumber(trainNumber)
+                .or(() -> trainRepository.findById(trainNumber))
+                .orElseThrow(() -> new ResourceNotFoundException("Train", "trainNumber", trainNumber));
+        String trainUuid = train.getId();
 
-                    List<Coach> coaches = coachRepository.findByTrainIdAndTravelClass(trainId, travelClass);
+        return inventoryRepository.findByTrainIdAndTravelDateAndTravelClass(trainUuid, travelDate, travelClass)
+                .orElseGet(() -> {
+                    List<Coach> coaches = coachRepository.findByTrainIdAndTravelClass(trainUuid, travelClass);
                     int totalSeats = coaches.stream().mapToInt(Coach::getTotalSeats).sum();
                     if (totalSeats == 0) totalSeats = 72; // Default coach capacity
 

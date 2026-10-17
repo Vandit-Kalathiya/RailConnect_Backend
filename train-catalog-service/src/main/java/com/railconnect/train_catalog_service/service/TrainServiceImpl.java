@@ -19,7 +19,10 @@ import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -51,6 +54,16 @@ public class TrainServiceImpl implements TrainService {
     @Override
     @Transactional(readOnly = true)
     public List<TrainSearchResponse> searchTrains(String origin, String destination, LocalDate travelDate) {
+        ZoneId istZone = ZoneId.of("Asia/Kolkata");
+        LocalDate today = LocalDate.now(istZone);
+        if (travelDate == null) {
+            travelDate = today;
+        }
+
+        LocalTime nowTime = LocalTime.now(istZone);
+        boolean isToday = travelDate.isEqual(today);
+        boolean isPast = travelDate.isBefore(today);
+
         List<Train> trains = trainRepository.findTrainsBetweenStations(origin, destination);
         List<TrainSearchResponse> results = new ArrayList<>();
 
@@ -64,6 +77,9 @@ public class TrainServiceImpl implements TrainService {
                     .findFirst().orElse(null);
 
             if (originSchedule != null && destSchedule != null && originSchedule.getStopNumber() < destSchedule.getStopNumber()) {
+                int distanceKm = Math.max(0, (destSchedule.getDistanceKm() - originSchedule.getDistanceKm()));
+                int durationMinutes = calculateDurationMinutes(originSchedule, destSchedule);
+
                 List<Coach> coaches = coachRepository.findByTrainId(train.getId());
                 Set<String> travelClasses = coaches.stream()
                         .map(Coach::getTravelClass)
@@ -71,8 +87,38 @@ public class TrainServiceImpl implements TrainService {
 
                 List<AvailabilityResponse> classAvailabilities = new ArrayList<>();
                 for (String travelClass : travelClasses) {
-                    AvailabilityResponse availability = inventoryService.checkAvailability(train.getId(), travelDate, travelClass);
+                    AvailabilityResponse availability = inventoryService.checkAvailability(train.getTrainNumber(), travelDate, travelClass);
+                    int classFare = calculateClassFare(travelClass, distanceKm, train.getTrainType());
+                    availability.setFare(classFare);
                     classAvailabilities.add(availability);
+                }
+
+                // Check departure timing
+                boolean departed = false;
+                boolean bookable = true;
+                String departureStatus = "ON_TIME";
+                Long minutesUntilDeparture = null;
+
+                LocalTime depTime = parseTimeSafe(originSchedule.getDepartureTime());
+                if (isPast) {
+                    departed = true;
+                    bookable = false;
+                    departureStatus = "DEPARTED";
+                    minutesUntilDeparture = 0L;
+                } else if (depTime != null) {
+                    if (isToday) {
+                        if (depTime.isBefore(nowTime)) {
+                            departed = true;
+                            bookable = false;
+                            departureStatus = "DEPARTED";
+                            minutesUntilDeparture = 0L;
+                        } else {
+                            minutesUntilDeparture = Duration.between(nowTime, depTime).toMinutes();
+                            departureStatus = "ON_TIME";
+                        }
+                    } else {
+                        departureStatus = "SCHEDULED";
+                    }
                 }
 
                 TrainSearchResponse searchResponse = new TrainSearchResponse(
@@ -84,14 +130,51 @@ public class TrainServiceImpl implements TrainService {
                         destination,
                         originSchedule.getDepartureTime(),
                         destSchedule.getArrivalTime(),
-                        Math.max(0, (destSchedule.getDistanceKm() - originSchedule.getDistanceKm())),
+                        durationMinutes,
                         travelDate,
-                        classAvailabilities
+                        classAvailabilities,
+                        departed,
+                        bookable,
+                        departureStatus,
+                        minutesUntilDeparture
                 );
                 results.add(searchResponse);
             }
         }
         return results;
+    }
+
+    private LocalTime parseTimeSafe(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) {
+            return null;
+        }
+        try {
+            String clean = timeStr.trim();
+            if (clean.length() == 5) {
+                return LocalTime.parse(clean);
+            } else if (clean.length() >= 8) {
+                return LocalTime.parse(clean.substring(0, 8));
+            }
+            return LocalTime.parse(clean);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    private int calculateDurationMinutes(Schedule origin, Schedule dest) {
+        LocalTime dep = parseTimeSafe(origin.getDepartureTime());
+        LocalTime arr = parseTimeSafe(dest.getArrivalTime());
+        if (dep == null || arr == null) {
+            return 360;
+        }
+        int daysDiff = Math.max(0, dest.getDayNumber() - origin.getDayNumber());
+        int minutes = (int) Duration.between(dep, arr).toMinutes();
+        if (daysDiff > 0) {
+            minutes += daysDiff * 24 * 60;
+        } else if (minutes < 0) {
+            minutes += 24 * 60;
+        }
+        return Math.max(15, minutes);
     }
 
     @Override
@@ -315,5 +398,70 @@ public class TrainServiceImpl implements TrainService {
                 schedule.getDistanceKm(),
                 schedule.getDayNumber()
         );
+    }
+
+    public static int calculateClassFare(String travelClass, int distanceKm, String trainType) {
+        int dist = distanceKm > 0 ? distanceKm : 493;
+        int base;
+        double ratePerKm;
+        String cls = travelClass != null ? travelClass.toUpperCase() : "3A";
+
+        switch (cls) {
+            case "1A":
+            case "FIRST_AC":
+                base = 1400;
+                ratePerKm = 2.1;
+                break;
+            case "2A":
+            case "SECOND_AC":
+                base = 950;
+                ratePerKm = 1.4;
+                break;
+            case "3A":
+            case "THIRD_AC":
+                base = 650;
+                ratePerKm = 1.0;
+                break;
+            case "3E":
+            case "AC_THREE_TIER_ECONOMY":
+                base = 580;
+                ratePerKm = 0.9;
+                break;
+            case "CC":
+            case "AC_CHAIR_CAR":
+                base = 450;
+                ratePerKm = 0.8;
+                break;
+            case "EC":
+            case "EXECUTIVE_CHAIR_CAR":
+                base = 950;
+                ratePerKm = 1.4;
+                break;
+            case "EA":
+            case "EXECUTIVE_ANUBHUTI":
+                base = 1100;
+                ratePerKm = 1.6;
+                break;
+            case "SL":
+            case "SLEEPER":
+                base = 220;
+                ratePerKm = 0.4;
+                break;
+            case "2S":
+            case "SECOND_SITTING":
+                base = 110;
+                ratePerKm = 0.2;
+                break;
+            default:
+                base = 500;
+                ratePerKm = 0.7;
+                break;
+        }
+
+        double calculated = base + (dist * ratePerKm);
+        if ("VANDE_BHARAT".equalsIgnoreCase(trainType) || "RAJDHANI".equalsIgnoreCase(trainType) || "SHATABDI".equalsIgnoreCase(trainType)) {
+            calculated *= 1.15;
+        }
+        return (int) Math.round(calculated);
     }
 }

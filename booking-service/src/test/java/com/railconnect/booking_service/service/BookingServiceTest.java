@@ -13,6 +13,7 @@ import com.railconnect.booking_service.repository.BookingAuditLogRepository;
 import com.railconnect.booking_service.repository.BookingPassengerRepository;
 import com.railconnect.booking_service.repository.BookingRepository;
 import com.railconnect.booking_service.repository.CancellationRepository;
+import com.railconnect.common.exception.BusinessRuleException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -22,6 +23,8 @@ import org.mockito.junit.jupiter.MockitoExtension;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.LocalTime;
+import java.time.ZoneId;
 import java.util.Collections;
 import java.util.Optional;
 
@@ -86,6 +89,78 @@ class BookingServiceTest {
     }
 
     @Test
+    void testCreateBookingRejectsHistoricTravelDate() {
+        CreateBookingRequest.CreateBookingPassengerRequest pReq =
+                new CreateBookingRequest.CreateBookingPassengerRequest("Jane Doe", 25, "FEMALE", "UPPER");
+        // yesterday
+        CreateBookingRequest request = new CreateBookingRequest(
+                "train-1", "12951", "Rajdhani Express", "NDLS", "MMCT",
+                LocalDate.now().minusDays(1), "3A", "GENERAL", BigDecimal.valueOf(1850.00),
+                Collections.singletonList(pReq)
+        );
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                () -> bookingService.createBooking("user-1", request));
+        assertTrue(ex.getMessage().toLowerCase().contains("past"),
+                "Error message should mention 'past' but was: " + ex.getMessage());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void testCreateBookingRejectsDepartedTrainToday() {
+        ZoneId istZone = ZoneId.of("Asia/Kolkata");
+        // 2 hours ago in IST
+        String pastDepTime = LocalTime.now(istZone).minusHours(2).withSecond(0).withNano(0)
+                .toString().substring(0, 5);
+
+        CreateBookingRequest.CreateBookingPassengerRequest pReq =
+                new CreateBookingRequest.CreateBookingPassengerRequest("Raj Kumar", 40, "MALE", "LOWER");
+        CreateBookingRequest request = new CreateBookingRequest(
+                "train-1", "12951", "Rajdhani Express", "NDLS", "MMCT",
+                LocalDate.now(istZone), pastDepTime, "3A", "GENERAL", BigDecimal.valueOf(1850.00),
+                Collections.singletonList(pReq)
+        );
+
+        BusinessRuleException ex = assertThrows(BusinessRuleException.class,
+                () -> bookingService.createBooking("user-1", request));
+        assertTrue(ex.getMessage().toLowerCase().contains("depart"),
+                "Error message should mention departure but was: " + ex.getMessage());
+        verify(bookingRepository, never()).save(any());
+    }
+
+    @Test
+    void testCreateBookingAllowsFutureSameDayDeparture() {
+        ZoneId istZone = ZoneId.of("Asia/Kolkata");
+        LocalTime futureTime = LocalTime.now(istZone).plusHours(4).withSecond(0).withNano(0);
+        // Only run if there's at least 4h before midnight
+        if (futureTime.getHour() < 23) {
+            String futureDepTime = futureTime.toString().substring(0, 5);
+
+            Booking todayBooking = new Booking(
+                    "booking-2", "1234567890", "user-1", "train-1", "12951", "Rajdhani Express",
+                    "NDLS", "MMCT", LocalDate.now(istZone), "3A", "GENERAL",
+                    BigDecimal.valueOf(1850.00), "INITIATED"
+            );
+
+            CreateBookingRequest.CreateBookingPassengerRequest pReq =
+                    new CreateBookingRequest.CreateBookingPassengerRequest("Priya Sharma", 32, "FEMALE", "LOWER");
+            CreateBookingRequest request = new CreateBookingRequest(
+                    "train-1", "12951", "Rajdhani Express", "NDLS", "MMCT",
+                    LocalDate.now(istZone), futureDepTime, "3A", "GENERAL", BigDecimal.valueOf(1850.00),
+                    Collections.singletonList(pReq)
+            );
+
+            when(bookingRepository.save(any(Booking.class))).thenReturn(todayBooking);
+            when(passengerRepository.save(any(BookingPassenger.class))).thenReturn(
+                    new BookingPassenger("p-2", todayBooking, "Priya Sharma", 32, "FEMALE", "LOWER", null, "PENDING")
+            );
+
+            assertDoesNotThrow(() -> bookingService.createBooking("user-1", request),
+                    "Should not throw for a future same-day departure");
+        }
+    }
+
+    @Test
     void testGetPnrStatusSuccess() {
         when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
         when(passengerRepository.findByBookingId("booking-1")).thenReturn(Collections.emptyList());
@@ -102,10 +177,12 @@ class BookingServiceTest {
         when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
         when(passengerRepository.findByBookingId("booking-1")).thenReturn(Collections.emptyList());
         when(cancellationRepository.save(any(Cancellation.class))).thenReturn(
-                new Cancellation("c-1", "booking-1", "2849102847", "Change of plans", BigDecimal.valueOf(1665.00), BigDecimal.valueOf(185.00))
+                new Cancellation("c-1", "booking-1", "2849102847", "Change of plans",
+                        BigDecimal.valueOf(1665.00), BigDecimal.valueOf(185.00))
         );
 
-        CancellationDto cancellation = bookingService.cancelBooking("2849102847", "user-1", new CancelBookingRequest("Change of plans"));
+        CancellationDto cancellation = bookingService.cancelBooking("2849102847", "user-1",
+                new CancelBookingRequest("Change of plans"));
 
         assertNotNull(cancellation);
         assertEquals("2849102847", cancellation.getPnr());

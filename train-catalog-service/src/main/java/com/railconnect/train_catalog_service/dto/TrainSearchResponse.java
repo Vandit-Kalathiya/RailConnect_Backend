@@ -15,10 +15,18 @@ public class TrainSearchResponse {
     private int durationMinutes;
     private LocalDate travelDate;
     private List<AvailabilityResponse> classAvailabilities;
+    private boolean departed;
+    private boolean bookable = true;
+    private String departureStatus = "ON_TIME";
+    private Long minutesUntilDeparture;
 
     public TrainSearchResponse() {}
 
     public TrainSearchResponse(String trainId, String trainNumber, String trainName, String trainType, String originStationCode, String destinationStationCode, String departureTime, String arrivalTime, int durationMinutes, LocalDate travelDate, List<AvailabilityResponse> classAvailabilities) {
+        this(trainId, trainNumber, trainName, trainType, originStationCode, destinationStationCode, departureTime, arrivalTime, durationMinutes, travelDate, classAvailabilities, false, true, "ON_TIME", null);
+    }
+
+    public TrainSearchResponse(String trainId, String trainNumber, String trainName, String trainType, String originStationCode, String destinationStationCode, String departureTime, String arrivalTime, int durationMinutes, LocalDate travelDate, List<AvailabilityResponse> classAvailabilities, boolean departed, boolean bookable, String departureStatus, Long minutesUntilDeparture) {
         this.trainId = trainId;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
@@ -30,6 +38,10 @@ public class TrainSearchResponse {
         this.durationMinutes = durationMinutes;
         this.travelDate = travelDate;
         this.classAvailabilities = classAvailabilities;
+        this.departed = departed;
+        this.bookable = bookable;
+        this.departureStatus = departureStatus;
+        this.minutesUntilDeparture = minutesUntilDeparture;
     }
 
     public String getTrainId() {
@@ -118,5 +130,37 @@ public class TrainSearchResponse {
 
     public void setClassAvailabilities(List<AvailabilityResponse> classAvailabilities) {
         this.classAvailabilities = classAvailabilities;
+    }
+
+    public boolean isDeparted() {
+        return departed;
+    }
+
+    public void setDeparted(boolean departed) {
+        this.departed = departed;
+    }
+
+    public boolean isBookable() {
+        return bookable;
+    }
+
+    public void setBookable(boolean bookable) {
+        this.bookable = bookable;
+    }
+
+    public String getDepartureStatus() {
+        return departureStatus;
+    }
+
+    public void setDepartureStatus(String departureStatus) {
+        this.departureStatus = departureStatus;
+    }
+
+    public Long getMinutesUntilDeparture() {
+        return minutesUntilDeparture;
+    }
+
+    public void setMinutesUntilDeparture(Long minutesUntilDeparture) {
+        this.minutesUntilDeparture = minutesUntilDeparture;
     }
 }

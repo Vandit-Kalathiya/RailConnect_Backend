@@ -54,8 +54,12 @@ public class FeedbackTracker {
     }
 
     private void record(String recommendationId, FeedbackType type, String conversionType) {
+        if (repository.findByRecommendationIdAndType(recommendationId, type).isPresent()) {
+            log.debug("Duplicate {} feedback for recommendation '{}' ignored (already present)", type, recommendationId);
+            return;
+        }
         try {
-            repository.save(new FeedbackEventEntity(recommendationId, type, conversionType, clock.instant()));
+            repository.saveAndFlush(new FeedbackEventEntity(recommendationId, type, conversionType, clock.instant()));
         } catch (DataIntegrityViolationException ex) {
             log.debug("Duplicate {} feedback for recommendation '{}' ignored (idempotent, 35/87)", type, recommendationId);
         }

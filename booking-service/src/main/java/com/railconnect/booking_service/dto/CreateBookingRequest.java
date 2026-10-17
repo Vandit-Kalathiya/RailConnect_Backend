@@ -29,6 +29,8 @@ public class CreateBookingRequest {
     @NotNull(message = "Travel date is required")
     private LocalDate travelDate;
 
+    private String departureTime;
+
     @NotNull(message = "Travel class is required")
     private String travelClass;
 
@@ -45,12 +47,17 @@ public class CreateBookingRequest {
     public CreateBookingRequest() {}
 
     public CreateBookingRequest(String trainId, String trainNumber, String trainName, String originStationCode, String destinationStationCode, LocalDate travelDate, String travelClass, String quota, BigDecimal totalFare, List<CreateBookingPassengerRequest> passengers) {
+        this(trainId, trainNumber, trainName, originStationCode, destinationStationCode, travelDate, null, travelClass, quota, totalFare, passengers);
+    }
+
+    public CreateBookingRequest(String trainId, String trainNumber, String trainName, String originStationCode, String destinationStationCode, LocalDate travelDate, String departureTime, String travelClass, String quota, BigDecimal totalFare, List<CreateBookingPassengerRequest> passengers) {
         this.trainId = trainId;
         this.trainNumber = trainNumber;
         this.trainName = trainName;
         this.originStationCode = originStationCode;
         this.destinationStationCode = destinationStationCode;
         this.travelDate = travelDate;
+        this.departureTime = departureTime;
         this.travelClass = travelClass;
         this.quota = quota != null ? quota : "GENERAL";
         this.totalFare = totalFare;
@@ -103,6 +110,14 @@ public class CreateBookingRequest {
 
     public void setTravelDate(LocalDate travelDate) {
         this.travelDate = travelDate;
+    }
+
+    public String getDepartureTime() {
+        return departureTime;
+    }
+
+    public void setDepartureTime(String departureTime) {
+        this.departureTime = departureTime;
     }
 
     public String getTravelClass() {

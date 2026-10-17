@@ -56,7 +56,7 @@ graph TD
 | `/api/v1/trains/**` | `train-catalog-service:4002` | Public | Train search, schedule timetable, coach composition |
 | `/api/v1/availability/**` | `train-catalog-service:4002` | Public | Real-time seat availability checks |
 | `/api/v1/bookings/**` | `booking-service:4003` | JWT Auth | PNR booking, seat holds, cancellations, waitlist status |
-| `/api/v1/payments/**` | `payment-service:4004` | JWT Auth | Razorpay/Stripe checkout, payment verification, refunds |
+| `/api/v1/payments/**` | `payment-service:4004` | JWT Auth | Razorpay/Cashfree checkout, payment verification, refunds |
 | `/api/v1/notifications/**` | `notification-service:4005` | JWT Auth | User notification inbox, unread counts, preferences |
 | `/api/v1/feedback/**` | `feedback-service:4006` | Public / JWT | Train reviews, ratings, sentiment moderation |
 | `/api/v1/ai/**` | `insight-service:4007` | JWT Auth | Spring AI concierge, dynamic pricing estimation |
@@ -134,9 +134,10 @@ Every JSON response follows the standardized envelope:
 - `POST /api/v1/bookings/{id}/cancel` — Cancel ticket with automated refund calculation
 
 ### 5. Payment, Refund & Webhook Gateway
-- `POST /api/v1/payments/create-order` — Create gateway order (Razorpay / Stripe)
+- `POST /api/v1/payments` — Initiate payment session (Razorpay / Cashfree)
 - `POST /api/v1/payments/verify` — Verify cryptographic payment signature
-- `POST /api/v1/payments/webhooks/razorpay` — Razorpay webhook listener
+- `POST /api/v1/webhooks/razorpay` — Razorpay webhook listener
+- `POST /api/v1/webhooks/cashfree` — Cashfree webhook listener
 
 ### 6. Notification & Inbox Service
 - `GET /api/v1/notifications` — Retrieve user notification inbox

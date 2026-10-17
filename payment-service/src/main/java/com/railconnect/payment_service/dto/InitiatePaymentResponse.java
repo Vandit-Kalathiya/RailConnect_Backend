@@ -11,10 +11,15 @@ public class InitiatePaymentResponse {
     private String paymentGateway;
     private String gatewayOrderId;
     private String status;
+    private String keyId;
 
     public InitiatePaymentResponse() {}
 
     public InitiatePaymentResponse(String paymentId, String bookingId, String pnr, BigDecimal amount, String currency, String paymentGateway, String gatewayOrderId, String status) {
+        this(paymentId, bookingId, pnr, amount, currency, paymentGateway, gatewayOrderId, status, null);
+    }
+
+    public InitiatePaymentResponse(String paymentId, String bookingId, String pnr, BigDecimal amount, String currency, String paymentGateway, String gatewayOrderId, String status, String keyId) {
         this.paymentId = paymentId;
         this.bookingId = bookingId;
         this.pnr = pnr;
@@ -23,6 +28,7 @@ public class InitiatePaymentResponse {
         this.paymentGateway = paymentGateway;
         this.gatewayOrderId = gatewayOrderId;
         this.status = status;
+        this.keyId = keyId;
     }
 
     public String getPaymentId() {
@@ -87,5 +93,13 @@ public class InitiatePaymentResponse {
 
     public void setStatus(String status) {
         this.status = status;
+    }
+
+    public String getKeyId() {
+        return keyId;
+    }
+
+    public void setKeyId(String keyId) {
+        this.keyId = keyId;
     }
 }

@@ -43,16 +43,9 @@ public class AiConciergeServiceImpl implements AiConciergeService {
     }
 
     @Override
-    @Transactional
     public ChatResponse chat(String userId, ChatRequest request) {
         String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
-        ChatConversation conversation;
-        if (request.getConversationId() != null && !request.getConversationId().isBlank()) {
-            conversation = conversationRepository.findById(request.getConversationId())
-                    .orElseGet(() -> createNewConversation(effectiveUserId, request.getMessage()));
-        } else {
-            conversation = createNewConversation(effectiveUserId, request.getMessage());
-        }
+        ChatConversation conversation = getOrCreateConversation(effectiveUserId, request.getConversationId(), request.getMessage());
 
         // Save User Message
         ChatMessage userMessage = new ChatMessage(
@@ -116,8 +109,18 @@ public class AiConciergeServiceImpl implements AiConciergeService {
         return messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
     }
 
+    private ChatConversation getOrCreateConversation(String userId, String conversationId, String firstMessage) {
+        if (conversationId != null && !conversationId.isBlank()) {
+            return conversationRepository.findById(conversationId)
+                    .orElseGet(() -> createNewConversation(userId, firstMessage));
+        }
+        return createNewConversation(userId, firstMessage);
+    }
+
     private ChatConversation createNewConversation(String userId, String firstMessage) {
-        String title = firstMessage.length() > 30 ? firstMessage.substring(0, 30) + "..." : firstMessage;
+        String title = (firstMessage != null && firstMessage.length() > 30)
+                ? firstMessage.substring(0, 30) + "..."
+                : (firstMessage != null ? firstMessage : "New Conversation");
         ChatConversation conversation = new ChatConversation(UUID.randomUUID().toString(), userId, title);
         return conversationRepository.save(conversation);
     }

@@ -10,10 +10,16 @@ public class AvailabilityResponse {
     private int availableCount;
     private int racCount;
     private int waitlistCount;
+    private int fare;
+    private int baseFare;
 
     public AvailabilityResponse() {}
 
     public AvailabilityResponse(String trainId, LocalDate travelDate, String travelClass, String status, int availableCount, int racCount, int waitlistCount) {
+        this(trainId, travelDate, travelClass, status, availableCount, racCount, waitlistCount, 0);
+    }
+
+    public AvailabilityResponse(String trainId, LocalDate travelDate, String travelClass, String status, int availableCount, int racCount, int waitlistCount, int fare) {
         this.trainId = trainId;
         this.travelDate = travelDate;
         this.travelClass = travelClass;
@@ -21,6 +27,8 @@ public class AvailabilityResponse {
         this.availableCount = availableCount;
         this.racCount = racCount;
         this.waitlistCount = waitlistCount;
+        this.fare = fare;
+        this.baseFare = fare;
     }
 
     public String getTrainId() {
@@ -77,5 +85,24 @@ public class AvailabilityResponse {
 
     public void setWaitlistCount(int waitlistCount) {
         this.waitlistCount = waitlistCount;
+    }
+
+    public int getFare() {
+        return fare;
+    }
+
+    public void setFare(int fare) {
+        this.fare = fare;
+        if (this.baseFare == 0) {
+            this.baseFare = fare;
+        }
+    }
+
+    public int getBaseFare() {
+        return baseFare;
+    }
+
+    public void setBaseFare(int baseFare) {
+        this.baseFare = baseFare;
     }
 }
