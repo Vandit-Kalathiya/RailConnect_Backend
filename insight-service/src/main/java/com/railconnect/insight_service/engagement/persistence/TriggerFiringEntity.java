@@ -13,11 +13,14 @@ import org.hibernate.type.SqlTypes;
 import java.time.Instant;
 import java.util.Map;
 
+import lombok.Getter;
+
 import static jakarta.persistence.EnumType.STRING;
 
 /** Durable record of a fired trigger (10) - the "why", queryable for support/observability. */
 @Entity
 @Table(name = "trigger_firings")
+@Getter
 public class TriggerFiringEntity {
 
     @Id
@@ -57,21 +60,5 @@ public class TriggerFiringEntity {
         entity.matchContext = match.context();
         entity.firedAt = match.timestamp();
         return entity;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public TriggerType getTriggerType() {
-        return triggerType;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public Map<String, Object> getMatchContext() {
-        return matchContext;
     }
 }

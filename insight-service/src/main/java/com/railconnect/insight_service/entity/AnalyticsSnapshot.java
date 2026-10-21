@@ -4,6 +4,11 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -12,11 +17,17 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "analytics_snapshots")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class AnalyticsSnapshot {
 
     @Id
     @Column(name = "id", length = 36, nullable = false)
-    private String id;
+    @Builder.Default
+    private String id = UUID.randomUUID().toString();
 
     @Column(name = "snapshot_date", nullable = false, unique = true)
     private LocalDate snapshotDate;
@@ -40,12 +51,8 @@ public class AnalyticsSnapshot {
     private String topDestination;
 
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
-    public AnalyticsSnapshot() {
-        this.id = UUID.randomUUID().toString();
-        this.createdAt = Instant.now();
-    }
+    @Builder.Default
+    private Instant createdAt = Instant.now();
 
     public AnalyticsSnapshot(String id, LocalDate snapshotDate, int totalBookings, BigDecimal totalRevenue, double averageOccupancyRate, double cancellationRate, String topOrigin, String topDestination) {
         this.id = id != null ? id : UUID.randomUUID().toString();
@@ -57,77 +64,5 @@ public class AnalyticsSnapshot {
         this.topOrigin = topOrigin;
         this.topDestination = topDestination;
         this.createdAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public LocalDate getSnapshotDate() {
-        return snapshotDate;
-    }
-
-    public void setSnapshotDate(LocalDate snapshotDate) {
-        this.snapshotDate = snapshotDate;
-    }
-
-    public int getTotalBookings() {
-        return totalBookings;
-    }
-
-    public void setTotalBookings(int totalBookings) {
-        this.totalBookings = totalBookings;
-    }
-
-    public BigDecimal getTotalRevenue() {
-        return totalRevenue;
-    }
-
-    public void setTotalRevenue(BigDecimal totalRevenue) {
-        this.totalRevenue = totalRevenue;
-    }
-
-    public double getAverageOccupancyRate() {
-        return averageOccupancyRate;
-    }
-
-    public void setAverageOccupancyRate(double averageOccupancyRate) {
-        this.averageOccupancyRate = averageOccupancyRate;
-    }
-
-    public double getCancellationRate() {
-        return cancellationRate;
-    }
-
-    public void setCancellationRate(double cancellationRate) {
-        this.cancellationRate = cancellationRate;
-    }
-
-    public String getTopOrigin() {
-        return topOrigin;
-    }
-
-    public void setTopOrigin(String topOrigin) {
-        this.topOrigin = topOrigin;
-    }
-
-    public String getTopDestination() {
-        return topDestination;
-    }
-
-    public void setTopDestination(String topDestination) {
-        this.topDestination = topDestination;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
     }
 }

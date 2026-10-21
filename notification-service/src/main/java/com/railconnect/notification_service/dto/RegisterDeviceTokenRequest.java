@@ -2,6 +2,15 @@ package com.railconnect.notification_service.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class RegisterDeviceTokenRequest {
 
     @NotBlank(message = "Device token is required")
@@ -9,27 +18,4 @@ public class RegisterDeviceTokenRequest {
 
     @NotBlank(message = "Platform is required (ANDROID, IOS, WEB)")
     private String platform;
-
-    public RegisterDeviceTokenRequest() {}
-
-    public RegisterDeviceTokenRequest(String token, String platform) {
-        this.token = token;
-        this.platform = platform;
-    }
-
-    public String getToken() {
-        return token;
-    }
-
-    public void setToken(String token) {
-        this.token = token;
-    }
-
-    public String getPlatform() {
-        return platform;
-    }
-
-    public void setPlatform(String platform) {
-        this.platform = platform;
-    }
 }

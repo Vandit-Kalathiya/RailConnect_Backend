@@ -8,10 +8,15 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.util.UUID;
 
 @Entity
 @Table(name = "schedules")
+@Getter
+@Setter
 public class Schedule {
 
     @Id
@@ -52,70 +57,6 @@ public class Schedule {
         this.arrivalTime = arrivalTime;
         this.departureTime = departureTime;
         this.distanceKm = distanceKm;
-        this.dayNumber = dayNumber;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public Train getTrain() {
-        return train;
-    }
-
-    public void setTrain(Train train) {
-        this.train = train;
-    }
-
-    public String getStationCode() {
-        return stationCode;
-    }
-
-    public void setStationCode(String stationCode) {
-        this.stationCode = stationCode;
-    }
-
-    public int getStopNumber() {
-        return stopNumber;
-    }
-
-    public void setStopNumber(int stopNumber) {
-        this.stopNumber = stopNumber;
-    }
-
-    public String getArrivalTime() {
-        return arrivalTime;
-    }
-
-    public void setArrivalTime(String arrivalTime) {
-        this.arrivalTime = arrivalTime;
-    }
-
-    public String getDepartureTime() {
-        return departureTime;
-    }
-
-    public void setDepartureTime(String departureTime) {
-        this.departureTime = departureTime;
-    }
-
-    public int getDistanceKm() {
-        return distanceKm;
-    }
-
-    public void setDistanceKm(int distanceKm) {
-        this.distanceKm = distanceKm;
-    }
-
-    public int getDayNumber() {
-        return dayNumber;
-    }
-
-    public void setDayNumber(int dayNumber) {
         this.dayNumber = dayNumber;
     }
 }

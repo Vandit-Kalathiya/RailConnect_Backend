@@ -4,6 +4,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class SubmitReviewRequest {
 
     private String bookingId;
@@ -29,90 +38,4 @@ public class SubmitReviewRequest {
 
     private String title;
     private String comment;
-
-    public SubmitReviewRequest() {}
-
-    public SubmitReviewRequest(String bookingId, String trainId, int overallRating, Integer punctualityRating, Integer cleanlinessRating, Integer foodRating, Integer staffRating, String title, String comment) {
-        this.bookingId = bookingId;
-        this.trainId = trainId;
-        this.overallRating = overallRating;
-        this.punctualityRating = punctualityRating;
-        this.cleanlinessRating = cleanlinessRating;
-        this.foodRating = foodRating;
-        this.staffRating = staffRating;
-        this.title = title;
-        this.comment = comment;
-    }
-
-    public String getBookingId() {
-        return bookingId;
-    }
-
-    public void setBookingId(String bookingId) {
-        this.bookingId = bookingId;
-    }
-
-    public String getTrainId() {
-        return trainId;
-    }
-
-    public void setTrainId(String trainId) {
-        this.trainId = trainId;
-    }
-
-    public int getOverallRating() {
-        return overallRating;
-    }
-
-    public void setOverallRating(int overallRating) {
-        this.overallRating = overallRating;
-    }
-
-    public Integer getPunctualityRating() {
-        return punctualityRating;
-    }
-
-    public void setPunctualityRating(Integer punctualityRating) {
-        this.punctualityRating = punctualityRating;
-    }
-
-    public Integer getCleanlinessRating() {
-        return cleanlinessRating;
-    }
-
-    public void setCleanlinessRating(Integer cleanlinessRating) {
-        this.cleanlinessRating = cleanlinessRating;
-    }
-
-    public Integer getFoodRating() {
-        return foodRating;
-    }
-
-    public void setFoodRating(Integer foodRating) {
-        this.foodRating = foodRating;
-    }
-
-    public Integer getStaffRating() {
-        return staffRating;
-    }
-
-    public void setStaffRating(Integer staffRating) {
-        this.staffRating = staffRating;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public void setTitle(String title) {
-        this.title = title;
-    }
-
-    public String getComment() {
-        return comment;
-    }
-
-    public void setComment(String comment) {
-        this.comment = comment;
-    }
 }

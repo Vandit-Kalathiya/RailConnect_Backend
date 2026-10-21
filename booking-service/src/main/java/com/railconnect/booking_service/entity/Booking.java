@@ -7,6 +7,11 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -17,11 +22,17 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "bookings")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class Booking {
 
     @Id
     @Column(name = "id", length = 36, nullable = false)
-    private String id;
+    @Builder.Default
+    private String id = UUID.randomUUID().toString();
 
     @Column(name = "pnr", length = 20, nullable = false, unique = true)
     private String pnr;
@@ -51,6 +62,7 @@ public class Booking {
     private String travelClass;
 
     @Column(name = "quota", length = 30)
+    @Builder.Default
     private String quota = "GENERAL";
 
     @Column(name = "total_fare", precision = 10, scale = 2, nullable = false)
@@ -63,19 +75,16 @@ public class Booking {
     private String holdReference;
 
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
+    @Builder.Default
+    private Instant createdAt = Instant.now();
 
     @Column(name = "updated_at", nullable = false)
-    private Instant updatedAt;
+    @Builder.Default
+    private Instant updatedAt = Instant.now();
 
     @OneToMany(mappedBy = "booking", cascade = CascadeType.ALL, orphanRemoval = true, fetch = FetchType.LAZY)
+    @Builder.Default
     private List<BookingPassenger> passengers = new ArrayList<>();
-
-    public Booking() {
-        this.id = UUID.randomUUID().toString();
-        this.createdAt = Instant.now();
-        this.updatedAt = Instant.now();
-    }
 
     public Booking(String id, String pnr, String userId, String trainId, String trainNumber, String trainName, String originStationCode, String destinationStationCode, LocalDate travelDate, String travelClass, String quota, BigDecimal totalFare, String status) {
         this.id = id != null ? id : UUID.randomUUID().toString();
@@ -93,141 +102,6 @@ public class Booking {
         this.status = status;
         this.createdAt = Instant.now();
         this.updatedAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getPnr() {
-        return pnr;
-    }
-
-    public void setPnr(String pnr) {
-        this.pnr = pnr;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    public String getTrainId() {
-        return trainId;
-    }
-
-    public void setTrainId(String trainId) {
-        this.trainId = trainId;
-    }
-
-    public String getTrainNumber() {
-        return trainNumber;
-    }
-
-    public void setTrainNumber(String trainNumber) {
-        this.trainNumber = trainNumber;
-    }
-
-    public String getTrainName() {
-        return trainName;
-    }
-
-    public void setTrainName(String trainName) {
-        this.trainName = trainName;
-    }
-
-    public String getOriginStationCode() {
-        return originStationCode;
-    }
-
-    public void setOriginStationCode(String originStationCode) {
-        this.originStationCode = originStationCode;
-    }
-
-    public String getDestinationStationCode() {
-        return destinationStationCode;
-    }
-
-    public void setDestinationStationCode(String destinationStationCode) {
-        this.destinationStationCode = destinationStationCode;
-    }
-
-    public LocalDate getTravelDate() {
-        return travelDate;
-    }
-
-    public void setTravelDate(LocalDate travelDate) {
-        this.travelDate = travelDate;
-    }
-
-    public String getTravelClass() {
-        return travelClass;
-    }
-
-    public void setTravelClass(String travelClass) {
-        this.travelClass = travelClass;
-    }
-
-    public String getQuota() {
-        return quota;
-    }
-
-    public void setQuota(String quota) {
-        this.quota = quota;
-    }
-
-    public BigDecimal getTotalFare() {
-        return totalFare;
-    }
-
-    public void setTotalFare(BigDecimal totalFare) {
-        this.totalFare = totalFare;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public String getHoldReference() {
-        return holdReference;
-    }
-
-    public void setHoldReference(String holdReference) {
-        this.holdReference = holdReference;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
-    }
-
-    public List<BookingPassenger> getPassengers() {
-        return passengers;
-    }
-
-    public void setPassengers(List<BookingPassenger> passengers) {
-        this.passengers = passengers;
+        this.passengers = new ArrayList<>();
     }
 }

@@ -7,6 +7,9 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +23,8 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "provider_logs")
+@Getter
+@Setter
 public class ProviderLog {
 
     @Id
@@ -65,44 +70,6 @@ public class ProviderLog {
         this.id = UUID.randomUUID().toString();
         this.occurredAt = Instant.now();
     }
-
-    // Getters and setters
-
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public String getTransactionId() { return transactionId; }
-    public void setTransactionId(String transactionId) { this.transactionId = transactionId; }
-
-    public String getRefundId() { return refundId; }
-    public void setRefundId(String refundId) { this.refundId = refundId; }
-
-    public String getDirection() { return direction; }
-    public void setDirection(String direction) { this.direction = direction; }
-
-    public String getProvider() { return provider; }
-    public void setProvider(String provider) { this.provider = provider; }
-
-    public String getOperation() { return operation; }
-    public void setOperation(String operation) { this.operation = operation; }
-
-    public Map<String, Object> getRequestPayload() { return requestPayload; }
-    public void setRequestPayload(Map<String, Object> requestPayload) { this.requestPayload = requestPayload; }
-
-    public Map<String, Object> getResponsePayload() { return responsePayload; }
-    public void setResponsePayload(Map<String, Object> responsePayload) { this.responsePayload = responsePayload; }
-
-    public Integer getHttpStatus() { return httpStatus; }
-    public void setHttpStatus(Integer httpStatus) { this.httpStatus = httpStatus; }
-
-    public Long getDurationMs() { return durationMs; }
-    public void setDurationMs(Long durationMs) { this.durationMs = durationMs; }
-
-    public String getCorrelationId() { return correlationId; }
-    public void setCorrelationId(String correlationId) { this.correlationId = correlationId; }
-
-    public Instant getOccurredAt() { return occurredAt; }
-    public void setOccurredAt(Instant occurredAt) { this.occurredAt = occurredAt; }
 
     public void setEndpoint(String endpoint) { this.operation = endpoint; }
     public void setHttpMethod(String method) { this.direction = "OUTBOUND"; }

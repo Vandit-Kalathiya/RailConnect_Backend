@@ -4,7 +4,15 @@ import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.Size;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
+@Data
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class CreatePassengerRequest {
 
     @NotBlank(message = "Passenger full name is required")
@@ -20,54 +28,4 @@ public class CreatePassengerRequest {
 
     private String berthPreference;
     private String foodPreference;
-
-    public CreatePassengerRequest() {}
-
-    public CreatePassengerRequest(String fullName, int age, String gender, String berthPreference, String foodPreference) {
-        this.fullName = fullName;
-        this.age = age;
-        this.gender = gender;
-        this.berthPreference = berthPreference;
-        this.foodPreference = foodPreference;
-    }
-
-    public String getFullName() {
-        return fullName;
-    }
-
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
-    }
-
-    public int getAge() {
-        return age;
-    }
-
-    public void setAge(int age) {
-        this.age = age;
-    }
-
-    public String getGender() {
-        return gender;
-    }
-
-    public void setGender(String gender) {
-        this.gender = gender;
-    }
-
-    public String getBerthPreference() {
-        return berthPreference;
-    }
-
-    public void setBerthPreference(String berthPreference) {
-        this.berthPreference = berthPreference;
-    }
-
-    public String getFoodPreference() {
-        return foodPreference;
-    }
-
-    public void setFoodPreference(String foodPreference) {
-        this.foodPreference = foodPreference;
-    }
 }

@@ -8,6 +8,8 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.time.LocalDate;
 
+import lombok.Getter;
+
 /**
  * Minimal, deliberate addition beyond the documented persisted-entity list (10) - required to
  * make {@code PostJourneyReviewTrigger} genuinely event/time-driven rather than faked: tracks
@@ -16,6 +18,7 @@ import java.time.LocalDate;
  */
 @Entity
 @Table(name = "tracked_bookings")
+@Getter
 public class TrackedBookingEntity {
 
     @Id
@@ -53,32 +56,8 @@ public class TrackedBookingEntity {
         this.reviewNudgeSent = false;
     }
 
-    public String getBookingReference() {
-        return bookingReference;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public String getTrainNumber() {
-        return trainNumber;
-    }
-
-    public LocalDate getTravelDate() {
-        return travelDate;
-    }
-
-    public boolean isReviewed() {
-        return reviewed;
-    }
-
     public void markReviewed() {
         this.reviewed = true;
-    }
-
-    public boolean isReviewNudgeSent() {
-        return reviewNudgeSent;
     }
 
     public void markReviewNudgeSent() {

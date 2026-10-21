@@ -2,6 +2,15 @@ package com.railconnect.payment_service.dto;
 
 import jakarta.validation.constraints.NotBlank;
 
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Data;
+import lombok.NoArgsConstructor;
+
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class VerifyPaymentRequest {
 
     @NotBlank(message = "Payment ID is required")
@@ -11,36 +20,4 @@ public class VerifyPaymentRequest {
     private String gatewayPaymentId;
 
     private String gatewaySignature;
-
-    public VerifyPaymentRequest() {}
-
-    public VerifyPaymentRequest(String paymentId, String gatewayPaymentId, String gatewaySignature) {
-        this.paymentId = paymentId;
-        this.gatewayPaymentId = gatewayPaymentId;
-        this.gatewaySignature = gatewaySignature;
-    }
-
-    public String getPaymentId() {
-        return paymentId;
-    }
-
-    public void setPaymentId(String paymentId) {
-        this.paymentId = paymentId;
-    }
-
-    public String getGatewayPaymentId() {
-        return gatewayPaymentId;
-    }
-
-    public void setGatewayPaymentId(String gatewayPaymentId) {
-        this.gatewayPaymentId = gatewayPaymentId;
-    }
-
-    public String getGatewaySignature() {
-        return gatewaySignature;
-    }
-
-    public void setGatewaySignature(String gatewaySignature) {
-        this.gatewaySignature = gatewaySignature;
-    }
 }

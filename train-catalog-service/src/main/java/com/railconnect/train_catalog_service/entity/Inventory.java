@@ -9,11 +9,16 @@ import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
 @Table(name = "inventories")
+@Getter
+@Setter
 public class Inventory {
 
     @Id
@@ -67,93 +72,5 @@ public class Inventory {
         this.racAvailable = racSeats;
         this.waitlistSeats = waitlistSeats;
         this.waitlistAvailable = waitlistSeats;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public Train getTrain() {
-        return train;
-    }
-
-    public void setTrain(Train train) {
-        this.train = train;
-    }
-
-    public LocalDate getTravelDate() {
-        return travelDate;
-    }
-
-    public void setTravelDate(LocalDate travelDate) {
-        this.travelDate = travelDate;
-    }
-
-    public String getTravelClass() {
-        return travelClass;
-    }
-
-    public void setTravelClass(String travelClass) {
-        this.travelClass = travelClass;
-    }
-
-    public int getTotalSeats() {
-        return totalSeats;
-    }
-
-    public void setTotalSeats(int totalSeats) {
-        this.totalSeats = totalSeats;
-    }
-
-    public int getAvailableSeats() {
-        return availableSeats;
-    }
-
-    public void setAvailableSeats(int availableSeats) {
-        this.availableSeats = availableSeats;
-    }
-
-    public int getRacSeats() {
-        return racSeats;
-    }
-
-    public void setRacSeats(int racSeats) {
-        this.racSeats = racSeats;
-    }
-
-    public int getRacAvailable() {
-        return racAvailable;
-    }
-
-    public void setRacAvailable(int racAvailable) {
-        this.racAvailable = racAvailable;
-    }
-
-    public int getWaitlistSeats() {
-        return waitlistSeats;
-    }
-
-    public void setWaitlistSeats(int waitlistSeats) {
-        this.waitlistSeats = waitlistSeats;
-    }
-
-    public int getWaitlistAvailable() {
-        return waitlistAvailable;
-    }
-
-    public void setWaitlistAvailable(int waitlistAvailable) {
-        this.waitlistAvailable = waitlistAvailable;
-    }
-
-    public Long getVersion() {
-        return version;
-    }
-
-    public void setVersion(Long version) {
-        this.version = version;
     }
 }

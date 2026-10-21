@@ -5,12 +5,17 @@ import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.UUID;
 
 @Entity
 @Table(name = "seat_holds")
+@Getter
+@Setter
 public class SeatHold {
 
     @Id
@@ -64,93 +69,5 @@ public class SeatHold {
         this.status = status;
         this.expiresAt = expiresAt;
         this.createdAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getHoldReference() {
-        return holdReference;
-    }
-
-    public void setHoldReference(String holdReference) {
-        this.holdReference = holdReference;
-    }
-
-    public String getTrainId() {
-        return trainId;
-    }
-
-    public void setTrainId(String trainId) {
-        this.trainId = trainId;
-    }
-
-    public LocalDate getTravelDate() {
-        return travelDate;
-    }
-
-    public void setTravelDate(LocalDate travelDate) {
-        this.travelDate = travelDate;
-    }
-
-    public String getTravelClass() {
-        return travelClass;
-    }
-
-    public void setTravelClass(String travelClass) {
-        this.travelClass = travelClass;
-    }
-
-    public String getSeatNumbers() {
-        return seatNumbers;
-    }
-
-    public void setSeatNumbers(String seatNumbers) {
-        this.seatNumbers = seatNumbers;
-    }
-
-    public int getHeldSeatsCount() {
-        return heldSeatsCount;
-    }
-
-    public void setHeldSeatsCount(int heldSeatsCount) {
-        this.heldSeatsCount = heldSeatsCount;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    public String getStatus() {
-        return status;
-    }
-
-    public void setStatus(String status) {
-        this.status = status;
-    }
-
-    public Instant getExpiresAt() {
-        return expiresAt;
-    }
-
-    public void setExpiresAt(Instant expiresAt) {
-        this.expiresAt = expiresAt;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
     }
 }

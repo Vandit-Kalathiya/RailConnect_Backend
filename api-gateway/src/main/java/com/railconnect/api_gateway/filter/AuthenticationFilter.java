@@ -132,12 +132,15 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
                 || path.equals("/api/v1/auth/reset-password")
                 || path.equals("/api/v1/auth/mfa/verify")
                 || path.equals("/api/v1/auth/logout")
-                || path.startsWith("/api/v1/notifications")
-                || path.startsWith("/api/v1/users")
                 || path.startsWith("/actuator/")
                 || path.startsWith("/fallback/")
                 || path.startsWith("/ws-notify")
-                || path.startsWith("/ws/simulation")) {
+                || path.startsWith("/ws/simulation")
+                || path.startsWith("/v3/api-docs")
+                || path.startsWith("/swagger-ui")
+                || path.startsWith("/swagger-resources")
+                || path.startsWith("/webjars")
+                || path.equals("/api/v1/auth/token")) {
             return true;
         }
 

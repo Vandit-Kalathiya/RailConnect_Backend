@@ -9,6 +9,9 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -16,6 +19,8 @@ import java.util.UUID;
 
 @Entity
 @Table(name = "trains")
+@Getter
+@Setter
 public class Train {
 
     @Id
@@ -67,93 +72,5 @@ public class Train {
         this.destinationStationCode = destinationStationCode;
         this.runsOnDays = runsOnDays;
         this.createdAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getTrainNumber() {
-        return trainNumber;
-    }
-
-    public void setTrainNumber(String trainNumber) {
-        this.trainNumber = trainNumber;
-    }
-
-    public String getTrainName() {
-        return trainName;
-    }
-
-    public void setTrainName(String trainName) {
-        this.trainName = trainName;
-    }
-
-    public String getTrainType() {
-        return trainType;
-    }
-
-    public void setTrainType(String trainType) {
-        this.trainType = trainType;
-    }
-
-    public String getSourceStationCode() {
-        return sourceStationCode;
-    }
-
-    public void setSourceStationCode(String sourceStationCode) {
-        this.sourceStationCode = sourceStationCode;
-    }
-
-    public String getDestinationStationCode() {
-        return destinationStationCode;
-    }
-
-    public void setDestinationStationCode(String destinationStationCode) {
-        this.destinationStationCode = destinationStationCode;
-    }
-
-    public String getRunsOnDays() {
-        return runsOnDays;
-    }
-
-    public void setRunsOnDays(String runsOnDays) {
-        this.runsOnDays = runsOnDays;
-    }
-
-    public boolean isActive() {
-        return active;
-    }
-
-    public void setActive(boolean active) {
-        this.active = active;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public List<Schedule> getSchedules() {
-        return schedules;
-    }
-
-    public void setSchedules(List<Schedule> schedules) {
-        this.schedules = schedules;
-    }
-
-    public List<Coach> getCoaches() {
-        return coaches;
-    }
-
-    public void setCoaches(List<Coach> coaches) {
-        this.coaches = coaches;
     }
 }

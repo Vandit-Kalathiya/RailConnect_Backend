@@ -6,6 +6,8 @@ import jakarta.persistence.EmbeddedId;
 import jakarta.persistence.Embeddable;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+
 import java.io.Serializable;
 import java.time.Instant;
 import java.util.Objects;
@@ -13,6 +15,7 @@ import java.util.Objects;
 /** Deterministic A/B experiment assignment (09) - same user always lands in the same variant for a given experiment. */
 @Entity
 @Table(name = "experiment_assignments")
+@Getter
 public class ExperimentAssignmentEntity {
 
     @Embeddable
@@ -59,9 +62,5 @@ public class ExperimentAssignmentEntity {
         this.id = new Key(userId, experimentId);
         this.variant = variant;
         this.assignedAt = assignedAt;
-    }
-
-    public String getVariant() {
-        return variant;
     }
 }

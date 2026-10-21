@@ -13,6 +13,8 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import lombok.Getter;
+
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +22,7 @@ import java.util.UUID;
 /** Durable, scored recommendation (10) - the only intermediate computation stage that gets persisted; see {@code RecommendationCandidate}. */
 @Entity
 @Table(name = "recommendations")
+@Getter
 public class RecommendationEntity {
 
     @Id
@@ -95,57 +98,5 @@ public class RecommendationEntity {
         this.status = RecommendationStatus.SUPPRESSED;
         this.suppressionReason = reason;
         this.channelUsed = null;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public String getTriggerFiringId() {
-        return triggerFiringId;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public String getCandidateType() {
-        return candidateType;
-    }
-
-    public String getTitle() {
-        return title;
-    }
-
-    public String getBody() {
-        return body;
-    }
-
-    public double getScore() {
-        return score;
-    }
-
-    public Map<String, Double> getScoreBreakdown() {
-        return scoreBreakdown;
-    }
-
-    public TriggerType getCategory() {
-        return category;
-    }
-
-    public RecommendationStatus getStatus() {
-        return status;
-    }
-
-    public SuppressionReason getSuppressionReason() {
-        return suppressionReason;
-    }
-
-    public Channel getChannelUsed() {
-        return channelUsed;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
     }
 }

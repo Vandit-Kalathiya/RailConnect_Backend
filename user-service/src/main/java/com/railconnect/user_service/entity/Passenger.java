@@ -11,8 +11,13 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+import lombok.Getter;
+import lombok.Setter;
+
 @Entity
 @Table(name = "passengers")
+@Getter
+@Setter
 public class Passenger {
 
     @Id
@@ -64,84 +69,8 @@ public class Passenger {
         this.updatedAt = Instant.now();
     }
 
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    public String getFullName() {
-        return fullName;
-    }
-
-    public void setFullName(String fullName) {
-        this.fullName = fullName;
-    }
-
-    public int getAge() {
-        return age;
-    }
-
     public void setAge(int age) {
         this.age = age;
         this.seniorCitizen = age >= 60;
-    }
-
-    public String getGender() {
-        return gender;
-    }
-
-    public void setGender(String gender) {
-        this.gender = gender;
-    }
-
-    public String getBerthPreference() {
-        return berthPreference;
-    }
-
-    public void setBerthPreference(String berthPreference) {
-        this.berthPreference = berthPreference;
-    }
-
-    public String getFoodPreference() {
-        return foodPreference;
-    }
-
-    public void setFoodPreference(String foodPreference) {
-        this.foodPreference = foodPreference;
-    }
-
-    public boolean isSeniorCitizen() {
-        return seniorCitizen;
-    }
-
-    public void setSeniorCitizen(boolean seniorCitizen) {
-        this.seniorCitizen = seniorCitizen;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
     }
 }

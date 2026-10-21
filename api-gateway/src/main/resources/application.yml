@@ -36,3 +36,48 @@ management:
   endpoint:
     gateway:
       enabled: true
+
+springdoc:
+  api-docs:
+    enabled: true
+    path: /v3/api-docs/gateway
+  swagger-ui:
+    enabled: true
+    path: /swagger-ui.html
+    config-url: /v3/api-docs/swagger-config
+    persist-authorization: true
+    display-request-duration: true
+    try-it-out-enabled: true
+    filter: true
+    operations-sorter: method
+    tags-sorter: alpha
+    doc-expansion: none
+    urls:
+      - name: 1. User & Authentication Service
+        url: /v3/api-docs/user-service
+        display-name: 1. User & Authentication Service (Port 4001)
+      - name: 2. Train Catalog & Inventory Service
+        url: /v3/api-docs/train-catalog-service
+        display-name: 2. Train Catalog & Inventory Service (Port 4002)
+      - name: 3. Booking & Reservation Service
+        url: /v3/api-docs/booking-service
+        display-name: 3. Booking & Reservation Service (Port 4003)
+      - name: 4. Payment & Refund Service
+        url: /v3/api-docs/payment-service
+        display-name: 4. Payment & Refund Service (Port 4004)
+      - name: 5. Notification & Messaging Service
+        url: /v3/api-docs/notification-service
+        display-name: 5. Notification & Messaging Service (Port 4005)
+      - name: 6. Feedback & Reviews Service
+        url: /v3/api-docs/feedback-service
+        display-name: 6. Feedback & Reviews Service (Port 4006)
+      - name: 7. BI Insight & AI Demand Service
+        url: /v3/api-docs/insight-service
+        display-name: 7. BI Insight & AI Demand Service (Port 4007)
+      - name: 8. Simulation & Real-Time Operations
+        url: /v3/api-docs/simulation-service
+        display-name: 8. Simulation & Real-Time Operations (Port 4008)
+      - name: 9. API Gateway (Edge Engine)
+        url: /v3/api-docs/gateway
+        display-name: 9. API Gateway (Port 4000)
+

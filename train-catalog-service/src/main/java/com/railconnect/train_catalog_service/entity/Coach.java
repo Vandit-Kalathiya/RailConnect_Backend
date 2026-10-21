@@ -8,10 +8,15 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.util.UUID;
 
 @Entity
 @Table(name = "coaches")
+@Getter
+@Setter
 public class Coach {
 
     @Id
@@ -40,46 +45,6 @@ public class Coach {
         this.train = train;
         this.coachNumber = coachNumber;
         this.travelClass = travelClass;
-        this.totalSeats = totalSeats;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public Train getTrain() {
-        return train;
-    }
-
-    public void setTrain(Train train) {
-        this.train = train;
-    }
-
-    public String getCoachNumber() {
-        return coachNumber;
-    }
-
-    public void setCoachNumber(String coachNumber) {
-        this.coachNumber = coachNumber;
-    }
-
-    public String getTravelClass() {
-        return travelClass;
-    }
-
-    public void setTravelClass(String travelClass) {
-        this.travelClass = travelClass;
-    }
-
-    public int getTotalSeats() {
-        return totalSeats;
-    }
-
-    public void setTotalSeats(int totalSeats) {
         this.totalSeats = totalSeats;
     }
 }

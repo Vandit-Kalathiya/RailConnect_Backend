@@ -7,6 +7,9 @@ import jakarta.persistence.Table;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.time.Instant;
 import java.util.Map;
 import java.util.UUID;
@@ -20,6 +23,8 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "webhook_events")
+@Getter
+@Setter
 public class WebhookEvent {
 
     @Id
@@ -58,36 +63,4 @@ public class WebhookEvent {
         this.id = UUID.randomUUID().toString();
         this.receivedAt = Instant.now();
     }
-
-    // Getters and setters
-
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public String getProvider() { return provider; }
-    public void setProvider(String provider) { this.provider = provider; }
-
-    public String getProviderEventId() { return providerEventId; }
-    public void setProviderEventId(String providerEventId) { this.providerEventId = providerEventId; }
-
-    public String getEventType() { return eventType; }
-    public void setEventType(String eventType) { this.eventType = eventType; }
-
-    public Map<String, Object> getRawPayload() { return rawPayload; }
-    public void setRawPayload(Map<String, Object> rawPayload) { this.rawPayload = rawPayload; }
-
-    public boolean isSignatureValid() { return signatureValid; }
-    public void setSignatureValid(boolean signatureValid) { this.signatureValid = signatureValid; }
-
-    public boolean isProcessed() { return processed; }
-    public void setProcessed(boolean processed) { this.processed = processed; }
-
-    public Instant getReceivedAt() { return receivedAt; }
-    public void setReceivedAt(Instant receivedAt) { this.receivedAt = receivedAt; }
-
-    public Instant getProcessedAt() { return processedAt; }
-    public void setProcessedAt(Instant processedAt) { this.processedAt = processedAt; }
-
-    public String getFailureReason() { return failureReason; }
-    public void setFailureReason(String failureReason) { this.failureReason = failureReason; }
 }

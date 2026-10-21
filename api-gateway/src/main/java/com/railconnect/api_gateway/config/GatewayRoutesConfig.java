@@ -128,6 +128,49 @@ public class GatewayRoutesConfig {
                                 .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
                         .uri(simulationServiceUrl))
 
+                // ==========================================
+                // OpenAPI / Swagger Documentation Endpoints
+                // ==========================================
+                .route("user-service-docs", r -> r
+                        .path("/v3/api-docs/user-service/**", "/v3/api-docs/user-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/user-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(userServiceUrl))
+
+                .route("train-catalog-service-docs", r -> r
+                        .path("/v3/api-docs/train-catalog-service/**", "/v3/api-docs/train-catalog-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/train-catalog-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(trainCatalogServiceUrl))
+
+                .route("booking-service-docs", r -> r
+                        .path("/v3/api-docs/booking-service/**", "/v3/api-docs/booking-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/booking-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(bookingServiceUrl))
+
+                .route("payment-service-docs", r -> r
+                        .path("/v3/api-docs/payment-service/**", "/v3/api-docs/payment-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/payment-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(paymentServiceUrl))
+
+                .route("notification-service-docs", r -> r
+                        .path("/v3/api-docs/notification-service/**", "/v3/api-docs/notification-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/notification-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(notificationServiceUrl))
+
+                .route("feedback-service-docs", r -> r
+                        .path("/v3/api-docs/feedback-service/**", "/v3/api-docs/feedback-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/feedback-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(feedbackServiceUrl))
+
+                .route("insight-service-docs", r -> r
+                        .path("/v3/api-docs/insight-service/**", "/v3/api-docs/insight-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/insight-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(insightServiceUrl))
+
+                .route("simulation-service-docs", r -> r
+                        .path("/v3/api-docs/simulation-service/**", "/v3/api-docs/simulation-service")
+                        .filters(f -> f.rewritePath("/v3/api-docs/simulation-service(?<segment>.*)", "/v3/api-docs${segment}"))
+                        .uri(simulationServiceUrl))
+
                 .build();
     }
 }

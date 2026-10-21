@@ -5,8 +5,12 @@ import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
 import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.annotation.JsonSetter;
 import jakarta.validation.constraints.NotBlank;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
 
 @JsonIgnoreProperties(ignoreUnknown = true)
+@Getter
+@NoArgsConstructor
 public class MfaConfirmRequest {
 
     @NotBlank(message = "TOTP verification code is required")
@@ -14,14 +18,8 @@ public class MfaConfirmRequest {
     @JsonAlias({"code", "token", "otp", "totp", "totp_code", "verificationCode", "verification"})
     private String totpCode;
 
-    public MfaConfirmRequest() {}
-
     public MfaConfirmRequest(String totpCode) {
         setTotpCode(totpCode);
-    }
-
-    public String getTotpCode() {
-        return totpCode;
     }
 
     @JsonSetter("totpCode")

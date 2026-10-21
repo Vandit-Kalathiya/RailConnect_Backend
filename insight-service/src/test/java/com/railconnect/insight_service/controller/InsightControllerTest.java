@@ -175,4 +175,36 @@ class InsightControllerTest {
                 .andExpect(jsonPath("$.data.ingestedDocuments").value(3))
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
     }
+
+    @Test
+    void testGetUserConversationsEndpoint() throws Exception {
+        com.railconnect.insight_service.entity.ChatConversation conv =
+                new com.railconnect.insight_service.entity.ChatConversation("conv-1", "user-1", "Train Schedule Inquiry");
+        when(conciergeService.getUserConversations("user-1")).thenReturn(List.of(conv));
+
+        mockMvc.perform(get("/api/v1/ai/conversations")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value("conv-1"))
+                .andExpect(jsonPath("$.data[0].title").value("Train Schedule Inquiry"))
+                .andExpect(jsonPath("$.data[0].messages").doesNotExist());
+    }
+
+    @Test
+    void testGetConversationMessagesEndpoint() throws Exception {
+        com.railconnect.insight_service.entity.ChatConversation conv =
+                new com.railconnect.insight_service.entity.ChatConversation("conv-1", "user-1", "Train Schedule Inquiry");
+        com.railconnect.insight_service.entity.ChatMessage msg =
+                new com.railconnect.insight_service.entity.ChatMessage("msg-1", conv, "USER", "When does 12951 arrive?", null);
+        when(conciergeService.getConversationMessages("conv-1")).thenReturn(List.of(msg));
+
+        mockMvc.perform(get("/api/v1/ai/conversations/conv-1/messages"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data[0].id").value("msg-1"))
+                .andExpect(jsonPath("$.data[0].conversationId").value("conv-1"))
+                .andExpect(jsonPath("$.data[0].content").value("When does 12951 arrive?"))
+                .andExpect(jsonPath("$.data[0].conversation").doesNotExist());
+    }
 }

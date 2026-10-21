@@ -11,6 +11,9 @@ import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -24,6 +27,8 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "payment_refunds")
+@Getter
+@Setter
 public class PaymentRefund {
 
     @Id
@@ -64,38 +69,6 @@ public class PaymentRefund {
         this.id = UUID.randomUUID().toString();
         this.requestedAt = Instant.now();
     }
-
-    // Getters and setters
-
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public PaymentTransaction getTransaction() { return transaction; }
-    public void setTransaction(PaymentTransaction transaction) { this.transaction = transaction; }
-
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public RefundStatus getStatus() { return status; }
-    public void setStatus(RefundStatus status) { this.status = status; }
-
-    public String getReason() { return reason; }
-    public void setReason(String reason) { this.reason = reason; }
-
-    public String getProviderRefundId() { return providerRefundId; }
-    public void setProviderRefundId(String providerRefundId) { this.providerRefundId = providerRefundId; }
-
-    public String getIdempotencyKey() { return idempotencyKey; }
-    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
-
-    public String getActor() { return actor; }
-    public void setActor(String actor) { this.actor = actor; }
-
-    public Instant getRequestedAt() { return requestedAt; }
-    public void setRequestedAt(Instant requestedAt) { this.requestedAt = requestedAt; }
-
-    public Instant getCompletedAt() { return completedAt; }
-    public void setCompletedAt(Instant completedAt) { this.completedAt = completedAt; }
 
     public String getTransactionId() { return transaction != null ? transaction.getId() : null; }
     public Instant getCreatedAt() { return requestedAt; }

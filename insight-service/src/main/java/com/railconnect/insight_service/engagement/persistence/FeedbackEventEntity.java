@@ -9,12 +9,15 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
+import lombok.Getter;
+
 import java.time.Instant;
 import java.util.UUID;
 
 /** Impression/click/conversion/dismissal, always tied back to the recommendation that caused it (09). */
 @Entity
 @Table(name = "feedback_events", uniqueConstraints = @UniqueConstraint(columnNames = {"recommendation_id", "type"}))
+@Getter
 public class FeedbackEventEntity {
 
     @Id
@@ -43,25 +46,5 @@ public class FeedbackEventEntity {
         this.type = type;
         this.conversionType = conversionType;
         this.occurredAt = occurredAt;
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public String getRecommendationId() {
-        return recommendationId;
-    }
-
-    public FeedbackType getType() {
-        return type;
-    }
-
-    public String getConversionType() {
-        return conversionType;
-    }
-
-    public Instant getOccurredAt() {
-        return occurredAt;
     }
 }

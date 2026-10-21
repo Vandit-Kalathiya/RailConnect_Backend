@@ -10,6 +10,9 @@ import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import jakarta.persistence.Version;
 
+import lombok.Getter;
+import lombok.Setter;
+
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.UUID;
@@ -25,6 +28,8 @@ import java.util.UUID;
  */
 @Entity
 @Table(name = "payment_transactions")
+@Getter
+@Setter
 public class PaymentTransaction {
 
     @Id
@@ -85,69 +90,24 @@ public class PaymentTransaction {
         this.updatedAt = Instant.now();
     }
 
-    // Getters and setters
-
-    public String getId() { return id; }
-    public void setId(String id) { this.id = id; }
-
-    public String getBookingId() { return bookingId; }
-    public void setBookingId(String bookingId) { this.bookingId = bookingId; }
-
-    public String getPnr() { return pnr; }
-    public void setPnr(String pnr) { this.pnr = pnr; }
-
-    public String getUserId() { return userId; }
-    public void setUserId(String userId) { this.userId = userId; }
-
-    public String getProvider() { return provider; }
-    public void setProvider(String provider) { this.provider = provider; }
-
-    public String getProviderTransactionId() { return providerTransactionId; }
-    public void setProviderTransactionId(String providerTransactionId) {
-        this.providerTransactionId = providerTransactionId;
-    }
-
-    public PaymentStatus getStatus() { return status; }
     public void setStatus(PaymentStatus status) {
         this.status = status;
         this.updatedAt = Instant.now();
     }
 
-    public BigDecimal getAmount() { return amount; }
-    public void setAmount(BigDecimal amount) { this.amount = amount; }
-
-    public BigDecimal getCapturedAmount() { return capturedAmount; }
     public void setCapturedAmount(BigDecimal capturedAmount) {
         this.capturedAmount = capturedAmount;
         this.updatedAt = Instant.now();
     }
 
-    public BigDecimal getRefundedAmount() { return refundedAmount; }
     public void setRefundedAmount(BigDecimal refundedAmount) {
         this.refundedAmount = refundedAmount;
         this.updatedAt = Instant.now();
     }
 
-    public String getCurrency() { return currency; }
-    public void setCurrency(String currency) { this.currency = currency; }
-
-    public PaymentMethodType getPaymentMethodType() { return paymentMethodType; }
-    public PaymentMethodType getPaymentMethod() { return paymentMethodType; }
-    public void setPaymentMethodType(PaymentMethodType paymentMethodType) {
-        this.paymentMethodType = paymentMethodType;
+    public PaymentMethodType getPaymentMethod() {
+        return paymentMethodType;
     }
-
-    public String getIdempotencyKey() { return idempotencyKey; }
-    public void setIdempotencyKey(String idempotencyKey) { this.idempotencyKey = idempotencyKey; }
-
-    public Instant getCreatedAt() { return createdAt; }
-    public void setCreatedAt(Instant createdAt) { this.createdAt = createdAt; }
-
-    public Instant getUpdatedAt() { return updatedAt; }
-    public void setUpdatedAt(Instant updatedAt) { this.updatedAt = updatedAt; }
-
-    public Integer getVersion() { return version; }
-    public void setVersion(Integer version) { this.version = version; }
 
     /**
      * Returns remaining refundable amount.

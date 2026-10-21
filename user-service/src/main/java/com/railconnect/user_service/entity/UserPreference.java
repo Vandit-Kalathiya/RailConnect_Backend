@@ -11,8 +11,13 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 
+import lombok.Getter;
+import lombok.Setter;
+
 @Entity
 @Table(name = "user_preferences")
+@Getter
+@Setter
 public class UserPreference {
 
     @Id
@@ -53,77 +58,5 @@ public class UserPreference {
         this.id = id != null ? id : UUID.randomUUID().toString();
         this.user = user;
         this.updatedAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public User getUser() {
-        return user;
-    }
-
-    public void setUser(User user) {
-        this.user = user;
-    }
-
-    public String getPreferredClass() {
-        return preferredClass;
-    }
-
-    public void setPreferredClass(String preferredClass) {
-        this.preferredClass = preferredClass;
-    }
-
-    public String getPreferredBerth() {
-        return preferredBerth;
-    }
-
-    public void setPreferredBerth(String preferredBerth) {
-        this.preferredBerth = preferredBerth;
-    }
-
-    public String getPreferredLanguage() {
-        return preferredLanguage;
-    }
-
-    public void setPreferredLanguage(String preferredLanguage) {
-        this.preferredLanguage = preferredLanguage;
-    }
-
-    public boolean isEmailNotifications() {
-        return emailNotifications;
-    }
-
-    public void setEmailNotifications(boolean emailNotifications) {
-        this.emailNotifications = emailNotifications;
-    }
-
-    public boolean isSmsNotifications() {
-        return smsNotifications;
-    }
-
-    public void setSmsNotifications(boolean smsNotifications) {
-        this.smsNotifications = smsNotifications;
-    }
-
-    public boolean isPushNotifications() {
-        return pushNotifications;
-    }
-
-    public void setPushNotifications(boolean pushNotifications) {
-        this.pushNotifications = pushNotifications;
-    }
-
-    public Instant getUpdatedAt() {
-        return updatedAt;
-    }
-
-    public void setUpdatedAt(Instant updatedAt) {
-        this.updatedAt = updatedAt;
     }
 }

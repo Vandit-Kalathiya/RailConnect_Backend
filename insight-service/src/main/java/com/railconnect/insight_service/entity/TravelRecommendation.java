@@ -4,17 +4,28 @@ import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
 
 import java.time.Instant;
 import java.util.UUID;
 
 @Entity
 @Table(name = "travel_recommendations")
+@Getter
+@Setter
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 public class TravelRecommendation {
 
     @Id
     @Column(name = "id", length = 36, nullable = false)
-    private String id;
+    @Builder.Default
+    private String id = UUID.randomUUID().toString();
 
     @Column(name = "user_id", length = 36, nullable = false)
     private String userId;
@@ -41,12 +52,8 @@ public class TravelRecommendation {
     private String reason;
 
     @Column(name = "created_at", nullable = false)
-    private Instant createdAt;
-
-    public TravelRecommendation() {
-        this.id = UUID.randomUUID().toString();
-        this.createdAt = Instant.now();
-    }
+    @Builder.Default
+    private Instant createdAt = Instant.now();
 
     public TravelRecommendation(String id, String userId, String trainId, String trainNumber, String trainName, String origin, String destination, double matchScore, String reason) {
         this.id = id != null ? id : UUID.randomUUID().toString();
@@ -59,85 +66,5 @@ public class TravelRecommendation {
         this.matchScore = matchScore;
         this.reason = reason;
         this.createdAt = Instant.now();
-    }
-
-    public String getId() {
-        return id;
-    }
-
-    public void setId(String id) {
-        this.id = id;
-    }
-
-    public String getUserId() {
-        return userId;
-    }
-
-    public void setUserId(String userId) {
-        this.userId = userId;
-    }
-
-    public String getTrainId() {
-        return trainId;
-    }
-
-    public void setTrainId(String trainId) {
-        this.trainId = trainId;
-    }
-
-    public String getTrainNumber() {
-        return trainNumber;
-    }
-
-    public void setTrainNumber(String trainNumber) {
-        this.trainNumber = trainNumber;
-    }
-
-    public String getTrainName() {
-        return trainName;
-    }
-
-    public void setTrainName(String trainName) {
-        this.trainName = trainName;
-    }
-
-    public String getOrigin() {
-        return origin;
-    }
-
-    public void setOrigin(String origin) {
-        this.origin = origin;
-    }
-
-    public String getDestination() {
-        return destination;
-    }
-
-    public void setDestination(String destination) {
-        this.destination = destination;
-    }
-
-    public double getMatchScore() {
-        return matchScore;
-    }
-
-    public void setMatchScore(double matchScore) {
-        this.matchScore = matchScore;
-    }
-
-    public String getReason() {
-        return reason;
-    }
-
-    public void setReason(String reason) {
-        this.reason = reason;
-    }
-
-    public Instant getCreatedAt() {
-        return createdAt;
-    }
-
-    public void setCreatedAt(Instant createdAt) {
-        this.createdAt = createdAt;
     }
 }
