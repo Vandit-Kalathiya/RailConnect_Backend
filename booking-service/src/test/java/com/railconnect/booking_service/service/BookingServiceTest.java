@@ -109,9 +109,18 @@ class BookingServiceTest {
     @Test
     void testCreateBookingRejectsDepartedTrainToday() {
         ZoneId istZone = ZoneId.of("Asia/Kolkata");
-        // 2 hours ago in IST
-        String pastDepTime = LocalTime.now(istZone).minusHours(2).withSecond(0).withNano(0)
-                .toString().substring(0, 5);
+        LocalTime nowIst = LocalTime.now(istZone);
+
+        // We use 00:01 as the fixed "already departed" time.
+        // This is guaranteed to be before 'now' for 23h 59m of every day.
+        // Skip only in the 1-minute window right at midnight (00:00–00:01) to avoid flakiness.
+        if (nowIst.isBefore(LocalTime.of(0, 2))) {
+            // Too close to midnight — "00:01" is effectively "now", skip.
+            return;
+        }
+
+        // "00:01" is always in the past relative to any IST time after 00:02.
+        String pastDepTime = "00:01";
 
         CreateBookingRequest.CreateBookingPassengerRequest pReq =
                 new CreateBookingRequest.CreateBookingPassengerRequest("Raj Kumar", 40, "MALE", "LOWER");
@@ -131,21 +140,18 @@ class BookingServiceTest {
     @Test
     void testCreateBookingAllowsFutureSameDayDeparture() {
         ZoneId istZone = ZoneId.of("Asia/Kolkata");
-        LocalTime nowIst = LocalTime.now(istZone).withSecond(0).withNano(0);
-        LocalTime futureTime = nowIst.plusHours(4);
+        LocalTime nowIst = LocalTime.now(istZone);
 
-        // Skip if adding 4 hours wraps past midnight (futureTime would be earlier than nowIst
-        // on the clock, meaning the service would see it as already departed).
-        // Also skip if there are fewer than 5 minutes of margin before the computed future time
-        // to avoid edge-case flakiness near midnight.
-        if (!futureTime.isAfter(nowIst)) {
-            // The addition wrapped past midnight — the computed departure is actually
-            // "tomorrow morning" from the clock's perspective but looks like the past
-            // on the same calendar day.  Skip rather than produce a false failure.
+        // We use 23:59 as the fixed "future" departure time.
+        // This is guaranteed to be after 'now' for 23h 54m of every day.
+        // Skip only in the last 5-minute window before midnight to avoid flakiness.
+        if (!nowIst.isBefore(LocalTime.of(23, 54))) {
+            // Too close to midnight — "23:59" is effectively "now" or already past, skip.
             return;
         }
 
-        String futureDepTime = futureTime.toString().substring(0, 5);
+        // "23:59" is always in the future relative to any IST time before 23:54.
+        String futureDepTime = "23:59";
 
         Booking todayBooking = new Booking(
                 "booking-2", "1234567890", "user-1", "train-1", "12951", "Rajdhani Express",
@@ -167,7 +173,7 @@ class BookingServiceTest {
         );
 
         assertDoesNotThrow(() -> bookingService.createBooking("user-1", request),
-                "Should not throw for a future same-day departure");
+                "Should not throw for a future same-day departure at 23:59");
     }
 
     @Test
