@@ -21,3 +21,14 @@ spring:
 eureka:
   client:
     enabled: false
+
+railconnect:
+  jwt:
+    secret: dGVzdC1qd3Qtc2lnbmluZy1zZWNyZXQtZm9yLXVuaXQtdGVzdHMtb25seQ==
+    previous-secret: ""
+    secret-version: v1
+  mail:
+    from: noreply@railconnect.com
+    from-name: RailConnect
+    frontend-url: http://localhost:3000
+    api-gateway-url: http://localhost:4000
