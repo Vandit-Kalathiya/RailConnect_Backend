@@ -23,6 +23,7 @@ import com.railconnect.train_catalog_service.allocation.events.AllocationEventPu
 import com.railconnect.train_catalog_service.allocation.events.SeatAllocatedEvent;
 import com.railconnect.train_catalog_service.allocation.events.SeatReleasedEvent;
 import com.railconnect.train_catalog_service.allocation.events.SeatReservationConfirmedEvent;
+import com.railconnect.train_catalog_service.allocation.exception.SeatClaimConflictException;
 import com.railconnect.train_catalog_service.allocation.explanation.AllocationExplanationBuilder;
 import com.railconnect.train_catalog_service.allocation.group.BookingStatusResolver;
 import com.railconnect.train_catalog_service.allocation.metrics.AllocationMetricsService;
@@ -158,8 +159,21 @@ public class SeatAllocationFacade {
                 return SeatAllocationResult.failed(request.requestId(), request.trainOperationId(), "NO_INVENTORY_AVAILABLE", AllocationQuality.FAILED);
             }
 
-            // Step 8: Atomic Short Reservation Transaction
-            ReservationResult reservation = reservationService.reserveAtomically(proposal, request);
+            // Step 8: Atomic seat claim via optimistic locking (compare-and-set on the row version).
+            ReservationResult reservation;
+            try {
+                reservation = reservationService.reserveAtomically(proposal, request);
+            } catch (SeatClaimConflictException raceLost) {
+                // Another passenger committed first. Retrying would pick different seats and hand
+                // this customer a berth the other one is paying for, so the race is surfaced as a
+                // definite "seats are gone" outcome instead.
+                log.info("Seat claim lost to a concurrent booking: {}", raceLost.getMessage());
+                metricsService.recordFailure(request, "SEAT_CLAIM_CONFLICT");
+                return SeatAllocationResult.failed(
+                    request.requestId(), request.trainOperationId(),
+                    "SEAT_CLAIM_CONFLICT", AllocationQuality.FAILED);
+            }
+
             if (reservation.isSuccess()) {
                 SeatAllocationResult result = finalizeAllocation(request, proposal, reservation, strategy, snapshot.version());
                 metricsService.recordSuccess(request, result, strategy, System.nanoTime() - startNanos);
@@ -308,13 +322,17 @@ public class SeatAllocationFacade {
             request.trainOperationId(),
             request.journeyDate(),
             request.requestedClass(),
-            "HELD",
+            // The berths are genuinely claimed at this point, so the allocation is CONFIRMED on
+            // creation. There is no hold to expire: an abandoned checkout simply leaves the seats
+            // sellable to the next passenger.
+            "CONFIRMED",
             explanation.overallQuality().name(),
             request.bookingContext() != null ? request.bookingContext().idempotencyKey() : null,
             snapshotVersion,
             strategy.name(),
-            reservation.holdReference(),
-            reservation.expiresAt(),
+            // No hold reference is minted any more; the allocation id is the only handle callers need.
+            null,
+            null,
             now,
             now
         );
@@ -377,10 +395,10 @@ public class SeatAllocationFacade {
             allocationId,
             entity.getRequestId(),
             entity.getTrainOperationId(),
-            AllocationStatus.HELD,
+            AllocationStatus.CONFIRMED,
             explanation.overallQuality(),
-            reservation.holdReference(),
-            reservation.expiresAt(),
+            null,
+            null,
             proposal.assignments(),
             explanation,
             strategy.name()

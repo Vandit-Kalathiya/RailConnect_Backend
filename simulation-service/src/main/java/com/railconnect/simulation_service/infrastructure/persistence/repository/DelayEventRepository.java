@@ -13,4 +13,5 @@ public interface DelayEventRepository extends JpaRepository<DelayEvent, UUID> {
     List<DelayEvent> findBySimulationIdOrderByStartTimeDesc(UUID simulationId);
     List<DelayEvent> findByTrainOperationIdOrderByStartTimeAsc(UUID trainOperationId);
     List<DelayEvent> findByParentDelayId(UUID parentDelayId);
+    void deleteByTrainOperationId(UUID trainOperationId);
 }

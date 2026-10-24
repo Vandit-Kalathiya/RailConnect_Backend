@@ -57,9 +57,14 @@ public class GatewayRoutesConfig {
 
                 // Train Catalog Service - Public / Read & Admin Mutations
                 .route("train-catalog-service-route", r -> r
-                        .path("/api/v1/trains/**", "/api/v1/stations/**", "/api/v1/availability/**",
-                              "/api/v1/inventory/**", "/api/v1/waitlist/**", "/api/v1/rac/**",
-                              "/api/v1/catalog/**")
+                        .path("/api/v1/trains/**", "/api/v1/trains",
+                              "/api/v1/stations/**", "/api/v1/stations",
+                              "/api/v1/availability/**", "/api/v1/availability",
+                              "/api/v1/inventory/**", "/api/v1/inventory",
+                              "/api/v1/waitlist/**", "/api/v1/waitlist",
+                              "/api/v1/rac/**", "/api/v1/rac",
+                              "/api/v1/catalog/**", "/api/v1/catalog")
+                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(trainCatalogServiceUrl))
 
                 // Train Catalog Service - Seat Allocation Engine - Protected
@@ -76,7 +81,7 @@ public class GatewayRoutesConfig {
 
                 // Payment Service - Protected
                 .route("payment-service-route", r -> r
-                        .path("/api/v1/payments/**")
+                        .path("/api/v1/payments/**", "/api/v1/payments", "/api/v1/webhooks/**")
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(paymentServiceUrl))
 
@@ -90,13 +95,32 @@ public class GatewayRoutesConfig {
                         .uri(notificationServiceUrl))
 
                 // Notification Service - Real-Time WebSocket & STOMP Broker
-                // RemoveRequestHeader=Origin: strips the browser Origin before proxying so the
-                // notification-service WebSocket does NOT add its own CORS header. The Gateway's
-                // CorsWebFilter is the sole authority for Access-Control-Allow-Origin.
+                //
+                // WebSocket upgrade handshakes are NOT subject to the same-origin policy, so the
+                // browser sends a real `Origin` header on cross-origin handshakes. Two things must
+                // hold for the upgrade to survive the proxy hop:
+                //
+                //  1. `Origin` must be stripped on EVERY path (SockJS and native), not just SockJS.
+                //     A downstream origin check passes when the header is absent; when it is present
+                //     but unvalidated, Tomcat's OriginHandshakeInterceptor rejects the handshake.
+                //  2. No `Access-Control-*` header may be added to the 101 Switching Protocols
+                //     response. The browser does not evaluate CORS for WebSocket, and echoing
+                //     credentials headers onto an upgrade response is invalid per the CORS spec.
+                //
+                // Therefore the global CorsWebFilter is excluded for /ws-notify (see CorsConfig)
+                // and both request and response Origin/CORS headers are removed here.
                 .route("notification-websocket-route", r -> r
                         .path("/ws-notify/**", "/ws-notify")
                         .filters(f -> f
                                 .removeRequestHeader("Origin")
+                                .removeRequestHeader("Access-Control-Request-Method")
+                                .removeRequestHeader("Access-Control-Request-Headers")
+                                .removeResponseHeader("Access-Control-Allow-Origin")
+                                .removeResponseHeader("Access-Control-Allow-Credentials")
+                                .removeResponseHeader("Access-Control-Allow-Headers")
+                                .removeResponseHeader("Access-Control-Allow-Methods")
+                                .removeResponseHeader("Access-Control-Expose-Headers")
+                                .removeResponseHeader("Access-Control-Max-Age")
                                 .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
                         .uri(notificationServiceUrl))
 

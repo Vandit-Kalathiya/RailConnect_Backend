@@ -1,6 +1,5 @@
 package com.railconnect.train_catalog_service.allocation.reservation;
 
-import com.railconnect.common.exception.HoldExpiredException;
 import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.train_catalog_service.allocation.availability.SeatSegmentOccupancy;
 import com.railconnect.train_catalog_service.allocation.config.AllocationProperties;
@@ -11,6 +10,7 @@ import com.railconnect.train_catalog_service.allocation.domain.SeatCandidate;
 import com.railconnect.train_catalog_service.allocation.entity.SeatAllocationAssignmentEntity;
 import com.railconnect.train_catalog_service.allocation.entity.SeatAllocationEntity;
 import com.railconnect.train_catalog_service.allocation.entity.SeatSegmentOccupancyEntity;
+import com.railconnect.train_catalog_service.allocation.exception.SeatClaimConflictException;
 import com.railconnect.train_catalog_service.allocation.repository.SeatAllocationAssignmentRepository;
 import com.railconnect.train_catalog_service.allocation.repository.SeatAllocationRepository;
 import com.railconnect.train_catalog_service.allocation.repository.SeatSegmentOccupancyRepository;
@@ -19,17 +19,20 @@ import org.slf4j.LoggerFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Duration;
 import java.time.Instant;
 import java.util.BitSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
-import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 public class ReservationService {
 
     private static final Logger log = LoggerFactory.getLogger(ReservationService.class);
+
+    /** Bounded retries when a compare-and-set loses to a concurrent writer. */
+    private static final int CLAIM_MAX_ATTEMPTS = 3;
 
     private final SeatSegmentOccupancyRepository occupancyRepository;
     private final SeatAllocationRepository allocationRepository;
@@ -48,6 +51,17 @@ public class ReservationService {
         this.properties = properties;
     }
 
+    /**
+     * Claims the berths proposed by the allocation engine.
+     *
+     * <p>Seats are <em>not</em> held. Each target seat is claimed with a compare-and-set on its
+     * {@code version} column, so whoever commits first gets the berth and everyone else is told the
+     * seat is gone. Nothing is reserved for a user who walks away: the seat stays sellable until a
+     * payment actually completes.
+     *
+     * @return a successful reservation carrying the claimed seat ids, or a conflict/infeasible
+     *         result that the caller turns into a "seats no longer available" response.
+     */
     @Transactional
     public ReservationResult reserveAtomically(GroupAllocationResult proposal, SeatAllocationRequest request) {
         if (proposal == null || !proposal.feasible()) {
@@ -58,20 +72,28 @@ public class ReservationService {
             .filter(a -> "CONFIRMED".equalsIgnoreCase(a.status()) && a.seatId() != null)
             .toList();
 
-        List<String> targetSeatIds = confirmedAssignments.stream().map(PassengerAllocationAssignment::seatId).toList();
-        List<SeatSegmentOccupancyEntity> lockedRows = occupancyRepository.findAllByIdForUpdate(targetSeatIds);
-
-        if (lockedRows.size() < targetSeatIds.size()) {
-            return ReservationResult.conflict("One or more target seats could not be found or locked");
+        if (confirmedAssignments.isEmpty()) {
+            return ReservationResult.infeasible("Proposal contained no confirmable seat assignments");
         }
 
-        // Verify segment availability on current database rows
-        for (PassengerAllocationAssignment assignment : confirmedAssignments) {
-            SeatSegmentOccupancyEntity row = lockedRows.stream()
-                .filter(r -> r.getId().equals(assignment.seatId()))
-                .findFirst()
-                .orElse(null);
+        List<String> targetSeatIds = confirmedAssignments.stream()
+            .map(PassengerAllocationAssignment::seatId)
+            .distinct()
+            .sorted()
+            .toList();
 
+        // A plain read: no row is locked, so an abandoned checkout never blocks another buyer.
+        List<SeatSegmentOccupancyEntity> rows = occupancyRepository.findAllById(targetSeatIds);
+        if (rows.size() < targetSeatIds.size()) {
+            return ReservationResult.conflict("One or more target seats could not be found");
+        }
+
+        Instant now = Instant.now();
+        Map<String, SeatSegmentOccupancyEntity> rowsById = rows.stream()
+            .collect(Collectors.toMap(SeatSegmentOccupancyEntity::getId, r -> r));
+
+        for (PassengerAllocationAssignment assignment : confirmedAssignments) {
+            SeatSegmentOccupancyEntity row = rowsById.get(assignment.seatId());
             if (row == null) {
                 return ReservationResult.conflict("Seat row not found for ID: " + assignment.seatId());
             }
@@ -84,33 +106,46 @@ public class ReservationService {
             intersection.and(requested);
 
             if (!intersection.isEmpty()) {
-                log.warn("Reservation conflict detected on seat {} for segments [{}, {})",
-                    row.getId(), assignment.fromSegmentIndex(), assignment.toSegmentIndexExclusive());
-                return ReservationResult.conflict("Seat " + row.getCoachNumber() + "-" + row.getSeatNumber() + " was occupied by a concurrent reservation");
+                log.info("Seat {} ({}-{}) already taken for segments [{}, {})",
+                    row.getId(), row.getCoachNumber(), row.getSeatNumber(),
+                    assignment.fromSegmentIndex(), assignment.toSegmentIndexExclusive());
+                return ReservationResult.conflict(
+                    "Seat " + row.getCoachNumber() + "-" + row.getSeatNumber() + " has just been booked by someone else");
             }
         }
 
-        // Apply reservations
-        Instant now = Instant.now();
+        // Compare-and-set each seat. The first UPDATE that does not land proves a concurrent
+        // booking won the race, and the whole claim is abandoned so no partial booking survives.
         for (PassengerAllocationAssignment assignment : confirmedAssignments) {
-            SeatSegmentOccupancyEntity row = lockedRows.stream()
-                .filter(r -> r.getId().equals(assignment.seatId()))
-                .findFirst()
-                .orElseThrow();
+            SeatSegmentOccupancyEntity row = rowsById.get(assignment.seatId());
 
             BitSet occupied = SeatSegmentOccupancy.fromByteArray(row.getOccupiedSegmentsBitmap());
             occupied.set(assignment.fromSegmentIndex(), assignment.toSegmentIndexExclusive());
 
-            row.setOccupiedSegmentsBitmap(occupied.toByteArray());
-            row.setUpdatedAt(now);
-            occupancyRepository.save(row);
+            BitSet claimedMask = new BitSet();
+            claimedMask.set(assignment.fromSegmentIndex(), assignment.toSegmentIndexExclusive());
+
+            int updated = occupancyRepository.claimSegments(
+                row.getId(),
+                row.getVersion(),
+                occupied.toByteArray(),
+                claimedMask.toByteArray(),
+                new BitSet().toByteArray(),
+                now
+            );
+
+            if (updated == 0) {
+                log.info("Lost race for seat {} ({}-{}) on train operation {}",
+                    row.getId(), row.getCoachNumber(), row.getSeatNumber(), request.trainOperationId());
+                // Rolls back every claim already made in this transaction.
+                throw new SeatClaimConflictException(
+                    "Seat " + row.getCoachNumber() + "-" + row.getSeatNumber() + " was booked by another passenger");
+            }
         }
 
-        long ttlSeconds = properties != null ? properties.getHoldTtlSeconds() : 300;
-        String holdRef = "HOLD-" + UUID.randomUUID().toString().substring(0, 8).toUpperCase();
-        Instant expiresAt = now.plus(Duration.ofSeconds(ttlSeconds));
-
-        return ReservationResult.success(holdRef, expiresAt, targetSeatIds);
+        // The allocation is recorded as CONFIRMED immediately: the seats are genuinely this
+        // booking's now, and there is no hold to expire.
+        return ReservationResult.success(null, null, targetSeatIds);
     }
 
     @Transactional
@@ -118,15 +153,9 @@ public class ReservationService {
         SeatAllocationEntity allocation = allocationRepository.findByHoldReference(holdReference)
             .orElseThrow(() -> new ResourceNotFoundException("SeatAllocation", "holdReference", holdReference));
 
+        // Seats are claimed during allocation, so confirming is only a status transition.
         if ("CONFIRMED".equalsIgnoreCase(allocation.getStatus())) {
             return allocation;
-        }
-
-        if (allocation.getExpiresAt().isBefore(Instant.now())) {
-            allocation.setStatus("EXPIRED");
-            allocation.setUpdatedAt(Instant.now());
-            allocationRepository.save(allocation);
-            throw new HoldExpiredException("Seat hold " + holdReference + " has expired. Please re-initiate booking.");
         }
 
         allocation.setStatus("CONFIRMED");
@@ -134,6 +163,12 @@ public class ReservationService {
         return allocationRepository.save(allocation);
     }
 
+    /**
+     * Releases the seats belonging to an allocation.
+     *
+     * <p>Reached when a booking is cancelled or refunded. There is no hold-expiry equivalent any
+     * more, because seats are never held in the first place.
+     */
     @Transactional
     public void releaseHold(String holdReference) {
         Optional<SeatAllocationEntity> allocOpt = allocationRepository.findByHoldReference(holdReference);
@@ -146,7 +181,6 @@ public class ReservationService {
             return;
         }
 
-        // Release segment occupancies
         releaseOccupanciesForAllocation(allocation);
 
         allocation.setStatus("RELEASED");
@@ -170,15 +204,7 @@ public class ReservationService {
         }
 
         if ("CONFIRMED".equalsIgnoreCase(target.getStatus()) && target.getSeatId() != null) {
-            Optional<SeatSegmentOccupancyEntity> occOpt = occupancyRepository.findByIdForUpdate(target.getSeatId());
-            if (occOpt.isPresent()) {
-                SeatSegmentOccupancyEntity row = occOpt.get();
-                BitSet occupied = SeatSegmentOccupancy.fromByteArray(row.getOccupiedSegmentsBitmap());
-                occupied.clear(target.getFromSegmentIndex(), target.getToSegmentIndexExclusive());
-                row.setOccupiedSegmentsBitmap(occupied.toByteArray());
-                row.setUpdatedAt(Instant.now());
-                occupancyRepository.save(row);
-            }
+            releaseSeatSegments(target.getSeatId(), target.getFromSegmentIndex(), target.getToSegmentIndexExclusive());
         }
 
         target.setStatus("CANCELLED");
@@ -207,8 +233,7 @@ public class ReservationService {
             return false;
         }
 
-        // Attempt to lock and reserve new seat
-        Optional<SeatSegmentOccupancyEntity> newSeatRowOpt = occupancyRepository.findByIdForUpdate(newSeat.seatId());
+        Optional<SeatSegmentOccupancyEntity> newSeatRowOpt = occupancyRepository.findById(newSeat.seatId());
         if (newSeatRowOpt.isEmpty()) {
             return false;
         }
@@ -225,26 +250,29 @@ public class ReservationService {
             return false;
         }
 
-        // Release old seat
-        if (target.getSeatId() != null) {
-            Optional<SeatSegmentOccupancyEntity> oldSeatRowOpt = occupancyRepository.findByIdForUpdate(target.getSeatId());
-            if (oldSeatRowOpt.isPresent()) {
-                SeatSegmentOccupancyEntity oldRow = oldSeatRowOpt.get();
-                BitSet oldOccupied = SeatSegmentOccupancy.fromByteArray(oldRow.getOccupiedSegmentsBitmap());
-                oldOccupied.clear(target.getFromSegmentIndex(), target.getToSegmentIndexExclusive());
-                oldRow.setOccupiedSegmentsBitmap(oldOccupied.toByteArray());
-                oldRow.setUpdatedAt(Instant.now());
-                occupancyRepository.save(oldRow);
-            }
+        // Claim the new seat first (compare-and-set). Only once that lands is the old one freed,
+        // so a passenger is never left without a berth if the race is lost.
+        BitSet claimedMask = new BitSet();
+        claimedMask.set(fromSegment, toSegment);
+        newOccupied.set(fromSegment, toSegment);
+
+        int claimed = occupancyRepository.claimSegments(
+            newSeatRow.getId(),
+            newSeatRow.getVersion(),
+            newOccupied.toByteArray(),
+            claimedMask.toByteArray(),
+            new BitSet().toByteArray(),
+            Instant.now()
+        );
+
+        if (claimed == 0) {
+            return false;
         }
 
-        // Reserve new seat
-        newOccupied.set(fromSegment, toSegment);
-        newSeatRow.setOccupiedSegmentsBitmap(newOccupied.toByteArray());
-        newSeatRow.setUpdatedAt(Instant.now());
-        occupancyRepository.save(newSeatRow);
+        if (target.getSeatId() != null) {
+            releaseSeatSegments(target.getSeatId(), target.getFromSegmentIndex(), target.getToSegmentIndexExclusive());
+        }
 
-        // Update assignment
         target.setSeatId(newSeat.seatId());
         target.setCoachNumber(newSeat.coachNumber());
         target.setSeatNumber(newSeat.seatNumber());
@@ -259,19 +287,37 @@ public class ReservationService {
         return true;
     }
 
+    /**
+     * Clears a seat's segments with a compare-and-set, retrying against a fresh read when another
+     * transaction touched the row first.
+     */
+    private void releaseSeatSegments(String seatId, int fromSegment, int toSegmentExclusive) {
+        for (int attempt = 0; attempt < CLAIM_MAX_ATTEMPTS; attempt++) {
+            Optional<SeatSegmentOccupancyEntity> rowOpt = occupancyRepository.findById(seatId);
+            if (rowOpt.isEmpty()) {
+                return;
+            }
+
+            SeatSegmentOccupancyEntity row = rowOpt.get();
+            BitSet occupied = SeatSegmentOccupancy.fromByteArray(row.getOccupiedSegmentsBitmap());
+            occupied.clear(fromSegment, toSegmentExclusive);
+
+            int updated = occupancyRepository.releaseSegments(
+                row.getId(), row.getVersion(), occupied.toByteArray(), Instant.now());
+
+            if (updated > 0) {
+                return;
+            }
+        }
+        log.warn("Could not release segments [{}, {}) on seat {} after {} attempts",
+            fromSegment, toSegmentExclusive, seatId, CLAIM_MAX_ATTEMPTS);
+    }
+
     private void releaseOccupanciesForAllocation(SeatAllocationEntity allocation) {
         List<SeatAllocationAssignmentEntity> assignments = assignmentRepository.findByAllocationId(allocation.getId());
         for (SeatAllocationAssignmentEntity a : assignments) {
             if ("CONFIRMED".equalsIgnoreCase(a.getStatus()) && a.getSeatId() != null) {
-                Optional<SeatSegmentOccupancyEntity> rowOpt = occupancyRepository.findByIdForUpdate(a.getSeatId());
-                if (rowOpt.isPresent()) {
-                    SeatSegmentOccupancyEntity row = rowOpt.get();
-                    BitSet occupied = SeatSegmentOccupancy.fromByteArray(row.getOccupiedSegmentsBitmap());
-                    occupied.clear(a.getFromSegmentIndex(), a.getToSegmentIndexExclusive());
-                    row.setOccupiedSegmentsBitmap(occupied.toByteArray());
-                    row.setUpdatedAt(Instant.now());
-                    occupancyRepository.save(row);
-                }
+                releaseSeatSegments(a.getSeatId(), a.getFromSegmentIndex(), a.getToSegmentIndexExclusive());
             }
         }
     }

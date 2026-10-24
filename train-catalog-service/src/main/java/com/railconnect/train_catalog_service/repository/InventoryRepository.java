@@ -16,6 +16,9 @@ public interface InventoryRepository extends JpaRepository<Inventory, String> {
 
     Optional<Inventory> findByTrainIdAndTravelDateAndTravelClass(String trainId, LocalDate travelDate, String travelClass);
 
+    java.util.List<Inventory> findByTrainId(String trainId);
+    void deleteByTrainId(String trainId);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT i FROM Inventory i WHERE i.train.id = :trainId AND i.travelDate = :travelDate AND i.travelClass = :travelClass")
     Optional<Inventory> findForUpdate(@Param("trainId") String trainId,

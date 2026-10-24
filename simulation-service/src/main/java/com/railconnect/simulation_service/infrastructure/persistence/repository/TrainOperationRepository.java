@@ -20,6 +20,8 @@ public interface TrainOperationRepository extends JpaRepository<TrainOperation, 
 
     boolean existsByTrainIdAndJourneyDateAndSimulationId(String trainId, LocalDate journeyDate, UUID simulationId);
 
+    Optional<TrainOperation> findByTrainIdAndJourneyDateAndSimulationId(String trainId, LocalDate journeyDate, UUID simulationId);
+
     boolean existsByTrainIdAndJourneyDate(String trainId, LocalDate journeyDate);
 
     Optional<TrainOperation> findBySimulationIdAndTrainNumberAndJourneyDate(UUID simulationId, String trainNumber, LocalDate journeyDate);

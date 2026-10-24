@@ -60,12 +60,13 @@ public class RailwayNetworkGraph {
         RailwayNetworkGraph graph = new RailwayNetworkGraph();
         if (stationList != null) {
             for (StationCatalogDto s : stationList) {
+                StationCoordinatesHelper.Coordinate coord = StationCoordinatesHelper.getCoordinate(s.getCode());
                 graph.addStation(StationNode.builder()
                         .code(s.getCode().toUpperCase())
                         .name(s.getName())
                         .city(s.getCity())
-                        .latitude(28.6139) // default base coordinates
-                        .longitude(77.2090)
+                        .latitude(coord.latitude())
+                        .longitude(coord.longitude())
                         .build());
             }
         }
@@ -109,8 +110,14 @@ public class RailwayNetworkGraph {
         String from = segment.getFromStationCode().toUpperCase();
         String to = segment.getToStationCode().toUpperCase();
 
-        stations.computeIfAbsent(from, k -> StationNode.builder().code(k).name(k).build());
-        stations.computeIfAbsent(to, k -> StationNode.builder().code(k).name(k).build());
+        stations.computeIfAbsent(from, k -> {
+            StationCoordinatesHelper.Coordinate c = StationCoordinatesHelper.getCoordinate(k);
+            return StationNode.builder().code(k).name(k).latitude(c.latitude()).longitude(c.longitude()).build();
+        });
+        stations.computeIfAbsent(to, k -> {
+            StationCoordinatesHelper.Coordinate c = StationCoordinatesHelper.getCoordinate(k);
+            return StationNode.builder().code(k).name(k).latitude(c.latitude()).longitude(c.longitude()).build();
+        });
 
         adjacencyList.computeIfAbsent(from, k -> new ArrayList<>()).add(segment);
         adjacencyList.computeIfAbsent(to, k -> new ArrayList<>()).add(segment);

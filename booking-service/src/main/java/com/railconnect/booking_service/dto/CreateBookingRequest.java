@@ -49,13 +49,21 @@ public class CreateBookingRequest {
     @NotNull(message = "Total fare is required")
     private BigDecimal totalFare;
 
+    private String holdReference;
+
+    private String status;
+
     @NotEmpty(message = "At least one passenger is required")
     @Size(max = 6, message = "Maximum 6 passengers allowed per standard booking (4 for Tatkal)")
     @Valid
     private List<CreateBookingPassengerRequest> passengers;
 
     public CreateBookingRequest(String trainId, String trainNumber, String trainName, String originStationCode, String destinationStationCode, LocalDate travelDate, String travelClass, String quota, BigDecimal totalFare, List<CreateBookingPassengerRequest> passengers) {
-        this(trainId, trainNumber, trainName, originStationCode, destinationStationCode, travelDate, null, travelClass, quota, totalFare, passengers);
+        this(trainId, trainNumber, trainName, originStationCode, destinationStationCode, travelDate, null, travelClass, quota, totalFare, null, null, passengers);
+    }
+
+    public CreateBookingRequest(String trainId, String trainNumber, String trainName, String originStationCode, String destinationStationCode, LocalDate travelDate, String departureTime, String travelClass, String quota, BigDecimal totalFare, List<CreateBookingPassengerRequest> passengers) {
+        this(trainId, trainNumber, trainName, originStationCode, destinationStationCode, travelDate, departureTime, travelClass, quota, totalFare, null, null, passengers);
     }
 
     @Data
@@ -67,5 +75,10 @@ public class CreateBookingRequest {
         private int age;
         private String gender;
         private String berthPreference;
+        private String allocatedSeat;
+
+        public CreateBookingPassengerRequest(String fullName, int age, String gender, String berthPreference) {
+            this(fullName, age, gender, berthPreference, null);
+        }
     }
 }

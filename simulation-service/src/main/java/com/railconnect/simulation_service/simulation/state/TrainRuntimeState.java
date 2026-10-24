@@ -38,6 +38,10 @@ public class TrainRuntimeState {
     private Instant dwellUntil;
     private Instant lastTickTime;
     private int currentStopSequence;
+    private String currentStationCode;
+    private String nextStationCode;
+    private String destinationStationCode;
+    private String currentPlatformNumber;
 
     public static TrainRuntimeState fromOperation(TrainOperation op) {
         return TrainRuntimeState.builder()
@@ -45,6 +49,9 @@ public class TrainRuntimeState {
                 .trainNumber(op.getTrainNumber())
                 .state(op.getState())
                 .currentStationId(op.getCurrentStationId())
+                .currentStationCode(op.getCurrentStationCode())
+                .destinationStationCode(op.getDestinationStationCode())
+                .currentPlatformNumber(op.getCurrentPlatformNumber())
                 .currentSectionId(op.getCurrentTrackSectionId())
                 .currentPlatformId(op.getCurrentPlatformId())
                 .currentPriority(op.getCurrentPriority())

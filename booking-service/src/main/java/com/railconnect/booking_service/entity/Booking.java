@@ -74,6 +74,13 @@ public class Booking {
     @Column(name = "hold_reference", length = 50)
     private String holdReference;
 
+    @Column(name = "departure_time", length = 20)
+    private String departureTime;
+
+    @Column(name = "departure_alert_sent")
+    @Builder.Default
+    private Boolean departureAlertSent = false;
+
     @Column(name = "created_at", nullable = false)
     @Builder.Default
     private Instant createdAt = Instant.now();

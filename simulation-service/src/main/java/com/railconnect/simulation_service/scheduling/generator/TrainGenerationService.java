@@ -97,31 +97,38 @@ public class TrainGenerationService {
                         continue;
                     }
 
-                    int priority = 3;
+                    int priority = resolvePriority(train.getTrainType());
+                    java.time.LocalTime depTime = resolveFirstDepartureTime(train);
+
                     CandidateOperation candidate = new CandidateOperation(
                             train,
                             date,
                             simulationId,
                             priority,
-                            null
+                            depTime
                     );
 
                     try {
-                        Route route = routeGenerator.resolveRoute(candidate, networkGraph);
                         UUID operationId = UUID.randomUUID();
+                        Timetable timetable;
 
-                        Timetable timetable = timetableCalculator.calculate(operationId, route, date);
-                        List<Conflict> conflicts = conflictValidator.validate(candidate, timetable, route);
+                        if (train.getSchedules() != null && train.getSchedules().size() >= 2) {
+                            timetable = timetableCalculator.calculateFromCatalogSchedules(operationId, train.getSchedules(), date);
+                        } else {
+                            Route route = routeGenerator.resolveRoute(candidate, networkGraph);
+                            timetable = timetableCalculator.calculate(operationId, route, date);
+                            List<Conflict> conflicts = conflictValidator.validate(candidate, timetable, route);
 
-                        if (!conflicts.isEmpty()) {
-                            ResolutionResult resolution = conflictResolver.resolve(candidate, timetable, route, conflicts);
-                            if (resolution.rejected()) {
-                                log.warn("Rejected generation candidate train={}, date={}, reason={}",
-                                        train.getTrainNumber(), date, resolution.rejectionReason());
-                                run.incrementRejected();
-                                continue;
+                            if (!conflicts.isEmpty()) {
+                                ResolutionResult resolution = conflictResolver.resolve(candidate, timetable, route, conflicts);
+                                if (resolution.rejected()) {
+                                    log.warn("Rejected generation candidate train={}, date={}, reason={}",
+                                            train.getTrainNumber(), date, resolution.rejectionReason());
+                                    run.incrementRejected();
+                                    continue;
+                                }
+                                timetable = resolution.timetable();
                             }
-                            timetable = resolution.timetable();
                         }
 
                         if (mode == GenerationMode.DRY_RUN) {
@@ -167,5 +174,33 @@ public class TrainGenerationService {
         }
 
         return runRepository.save(run);
+    }
+
+    private int resolvePriority(String trainType) {
+        if (trainType == null) return 3;
+        String t = trainType.toUpperCase();
+        if (t.contains("VANDE") || t.contains("RAJDHANI")) return 1;
+        if (t.contains("SHATABDI") || t.contains("TEJAS") || t.contains("DURONTO")) return 2;
+        if (t.contains("SUPERFAST")) return 3;
+        if (t.contains("EXPRESS") || t.contains("MAIL")) return 4;
+        if (t.contains("PASSENGER")) return 5;
+        return 3;
+    }
+
+    private java.time.LocalTime resolveFirstDepartureTime(TrainCatalogDto train) {
+        if (train.getSchedules() != null && !train.getSchedules().isEmpty()) {
+            String depStr = train.getSchedules().get(0).getDepartureTime();
+            if (depStr != null && !depStr.isBlank()) {
+                try {
+                    String clean = depStr.trim();
+                    if (clean.length() >= 5) {
+                        return java.time.LocalTime.parse(clean.substring(0, 5));
+                    }
+                    return java.time.LocalTime.parse(clean);
+                } catch (Exception ignored) {
+                }
+            }
+        }
+        return java.time.LocalTime.of(6, 0);
     }
 }

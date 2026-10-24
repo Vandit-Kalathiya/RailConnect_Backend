@@ -39,6 +39,9 @@ class BookingControllerTest {
         @Mock
         private BookingService bookingService;
 
+        @Mock
+        private com.railconnect.booking_service.service.DepartureAlertService departureAlertService;
+
         @InjectMocks
         private BookingController bookingController;
 
@@ -93,5 +96,25 @@ class BookingControllerTest {
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.data.pnr").value("2849102847"))
                                 .andExpect(jsonPath("$.data.bookingStatus").value("CONFIRMED"));
+        }
+
+        @Test
+        void testConfirmBookingSuccess() throws Exception {
+                BookingDto responseDto = new BookingDto(
+                                "booking-1", "2849102847", "user-1", "train-1", "12951", "Rajdhani Express",
+                                "NDLS", "MMCT", LocalDate.now().plusDays(5), "3A", "GENERAL",
+                                BigDecimal.valueOf(1850.00), "CONFIRMED", "HOLD-123", Collections.emptyList(),
+                                Instant.now(), Instant.now());
+
+                when(bookingService.confirmBooking(eq("2849102847"), any(), any(), eq("CONFIRMED")))
+                                .thenReturn(responseDto);
+
+                mockMvc.perform(post("/api/v1/bookings/2849102847/confirm")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"holdReference\":\"HOLD-123\",\"status\":\"CONFIRMED\"}"))
+                                .andExpect(status().isOk())
+                                .andExpect(jsonPath("$.success").value(true))
+                                .andExpect(jsonPath("$.data.pnr").value("2849102847"))
+                                .andExpect(jsonPath("$.data.status").value("CONFIRMED"));
         }
 }

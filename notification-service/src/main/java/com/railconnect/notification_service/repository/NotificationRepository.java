@@ -9,11 +9,27 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
+import java.util.List;
+
 @Repository
 public interface NotificationRepository extends JpaRepository<Notification, String> {
     Page<Notification> findByUserIdOrderByCreatedAtDesc(String userId, Pageable pageable);
 
     long countByUserIdAndIsReadFalse(String userId);
+
+    /**
+     * Gap-recovery query for the real-time client: everything created after the client's last
+     * known timestamp, oldest first so the client can replay in order.
+     *
+     * <p>The {@code Pageable} argument bounds the result set. An unbounded "give me everything
+     * since last week" query is a trivial way for a reconnecting client to pull a user's entire
+     * history into memory, so callers must always cap the limit.
+     */
+    @Query("SELECT n FROM Notification n WHERE n.userId = :userId AND n.createdAt > :since ORDER BY n.createdAt ASC")
+    List<Notification> findSince(@Param("userId") String userId,
+                                 @Param("since") Instant since,
+                                 Pageable pageable);
 
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.userId = :userId AND n.isRead = false")

@@ -6,7 +6,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.bean.override.mockito.MockitoBean;
 
-@SpringBootTest
+@SpringBootTest(classes = TrainCatalogServiceApplication.class)
 @ActiveProfiles("test")
 class TrainCatalogServiceApplicationTests {
 

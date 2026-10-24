@@ -51,10 +51,17 @@ public class NotificationKafkaConsumer {
             Map<String, Object> params = new HashMap<>();
             params.put("pnr", pnr);
             params.put("trainNumber", payload.get("trainNumber"));
+            params.put("trainName", payload.get("trainName"));
+            params.put("originStationCode", payload.get("originStationCode"));
+            params.put("destinationStationCode", payload.get("destinationStationCode"));
+            params.put("travelDate", payload.get("travelDate"));
+            params.put("departureTime", payload.get("departureTime"));
+            params.put("travelClass", payload.get("travelClass"));
             params.put("totalFare", payload.get("totalFare"));
+            params.put("passengers", payload.get("passengers"));
 
             // Push real-time booking update over WebSocket
-            if (userId != null) {
+            if (userId != null && !userId.isBlank()) {
                 Map<String, Object> wsPayload = new HashMap<>(payload.size());
                 payload.forEach((k, v) -> wsPayload.put(String.valueOf(k), v));
                 wsPayload.put("eventType", eventType);
@@ -71,6 +78,11 @@ public class NotificationKafkaConsumer {
                 notificationService.sendNotification(new SendNotificationRequest(
                         userId, "BOOKING_CANCELLED", "EMAIL", "user@railconnect.com",
                         "Booking Cancellation - PNR: " + pnr, params
+                ));
+            } else if ("DepartureReminder".equalsIgnoreCase(eventType) || "TrainDepartureAlert".equalsIgnoreCase(eventType)) {
+                notificationService.sendNotification(new SendNotificationRequest(
+                        userId, "DEPARTURE_REMINDER", "EMAIL", "user@railconnect.com",
+                        "Upcoming Departure Alert - Train " + payload.get("trainNumber") + " (PNR: " + pnr + ")", params
                 ));
             }
         }

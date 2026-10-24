@@ -12,4 +12,5 @@ public interface ScheduleStopRepository extends JpaRepository<ScheduleStop, UUID
     List<ScheduleStop> findByTrainOperationIdOrderByStopSequenceAsc(UUID trainOperationId);
     List<ScheduleStop> findByStationId(UUID stationId);
     List<ScheduleStop> findByStationCode(String stationCode);
+    void deleteByTrainOperationId(UUID trainOperationId);
 }

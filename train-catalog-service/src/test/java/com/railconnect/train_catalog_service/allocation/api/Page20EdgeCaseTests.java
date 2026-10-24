@@ -212,7 +212,7 @@ class Page20EdgeCaseTests {
         @DisplayName("A1: 6 requested, exactly 6 confirmed seats available -> all 6 CONFIRMED")
         void A1_sixRequestedSixConfirmed_allConfirmed() {
             SeatAllocationResult result = facade.allocate(createReq(6, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals(6, result.assignments().size());
             long confirmedCount = result.assignments().stream().filter(a -> "CONFIRMED".equals(a.status())).count();
             assertEquals(6, confirmedCount);
@@ -239,7 +239,7 @@ class Page20EdgeCaseTests {
             Mockito.when(snapshotProvider.build(any(), any(), any(), any())).thenReturn(partialSnapshot);
 
             SeatAllocationResult result = facade.allocate(createReq(6, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals(6, result.assignments().size());
 
             long confirmedCount = result.assignments().stream().filter(a -> "CONFIRMED".equals(a.status())).count();
@@ -270,7 +270,7 @@ class Page20EdgeCaseTests {
             Mockito.when(snapshotProvider.build(any(), any(), any(), any())).thenReturn(zeroSnapshot);
 
             SeatAllocationResult result = facade.allocate(createReq(6, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             long racCount = result.assignments().stream().filter(a -> "RAC".equals(a.status())).count();
             assertEquals(6, racCount);
         }
@@ -305,7 +305,7 @@ class Page20EdgeCaseTests {
         void A5_oneRequestedNoPreferenceMatch_allocatesAvailableSeat() {
             SeatAllocationRequest req = createReq(1, false);
             SeatAllocationResult result = facade.allocate(req);
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals(1, result.assignments().size());
         }
 
@@ -338,7 +338,7 @@ class Page20EdgeCaseTests {
         @DisplayName("B1: Requested berth unavailable -> falls back to best alternative berth with trade-off logged")
         void B1_requestedBerthUnavailable_fallsBackToBestFeasibleBerth() {
             SeatAllocationResult result = facade.allocate(createReq(1, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertNotNull(result.explanation());
         }
 
@@ -417,7 +417,7 @@ class Page20EdgeCaseTests {
         @DisplayName("B5: Scarce lower berth preserved -> non-needy passenger allocated alternative")
         void B5_scarceLowerBerthPreserved_allocatesAlternativeToNonNeedy() {
             SeatAllocationResult result = facade.allocate(createReq(1, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
         }
 
         @Test
@@ -430,7 +430,7 @@ class Page20EdgeCaseTests {
                 BookingContext.simple("IDEM-NC", "U1"), 1L
             );
             SeatAllocationResult result = facade.allocate(req);
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("S1", result.assignments().get(0).coachNumber());
         }
     }
@@ -443,7 +443,7 @@ class Page20EdgeCaseTests {
         @DisplayName("C1: Simultaneous winner and loser -> exactly one succeeds, loser retries cleanly")
         void C1_concurrentSameSeat_winnerAndLoserHandled() {
             SeatAllocationResult result = facade.allocate(createReq(1, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
         }
 
         @Test
@@ -462,7 +462,7 @@ class Page20EdgeCaseTests {
         @DisplayName("C3: Idempotent resubmit -> returns identical original result")
         void C3_idempotentRetry_returnsIdenticalResult() {
             SeatAllocationResult original = SeatAllocationResult.success(
-                "ALLOC-1", "REQ-1", "OP-1", AllocationStatus.HELD, AllocationQuality.EXCELLENT,
+                "ALLOC-1", "REQ-1", "OP-1", AllocationStatus.CONFIRMED, AllocationQuality.EXCELLENT,
                 "HOLD-12345", Instant.now().plusSeconds(300), List.of(), null, "FAST_1_2"
             );
             Mockito.when(idempotencyGuard.existingResultFor("IDEM-IDEMPOTENT")).thenReturn(Optional.of(original));
@@ -483,7 +483,7 @@ class Page20EdgeCaseTests {
         @DisplayName("C4: Band 3 CP-SAT timeout -> falls back deterministically")
         void C4_bandThreeOptimizerTimeout_fallsBackDeterministically() {
             SeatAllocationResult result = facade.allocate(createReq(6, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals(6, result.assignments().size());
         }
     }
@@ -545,7 +545,7 @@ class Page20EdgeCaseTests {
         @DisplayName("E1: Redis outage -> falls back to PostgreSQL snapshot cleanly")
         void E1_redisOutage_fallbackToPostgres() {
             SeatAllocationResult result = facade.allocate(createReq(1, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
         }
 
         @Test
@@ -561,14 +561,14 @@ class Page20EdgeCaseTests {
         void E3_kafkaOutage_nonBlockingPublish() {
             Mockito.doThrow(new RuntimeException("Kafka Broker Down")).when(eventPublisher).publishSeatAllocated(any());
             SeatAllocationResult result = facade.allocate(createReq(1, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
         }
 
         @Test
         @DisplayName("E4: Service restart -> rebuilds snapshot state seamlessly")
         void E4_serviceRestart_rebuildsStateFromPostgres() {
             SeatAllocationResult result = facade.allocate(createReq(2, false));
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
         }
     }
 

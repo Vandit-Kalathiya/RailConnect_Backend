@@ -4,13 +4,18 @@ import com.railconnect.common.annotation.RequireRoles;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
 import com.railconnect.train_catalog_service.dto.CoachDto;
+import com.railconnect.train_catalog_service.dto.CreateFullTrainRequest;
+import com.railconnect.train_catalog_service.dto.FullTrainResponse;
+import com.railconnect.train_catalog_service.dto.RakeTemplateDto;
 import com.railconnect.train_catalog_service.dto.ScheduleDto;
 import com.railconnect.train_catalog_service.dto.TrainDto;
 import com.railconnect.train_catalog_service.dto.TrainSearchResponse;
 import com.railconnect.train_catalog_service.service.TrainService;
+import jakarta.validation.Valid;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -74,6 +79,51 @@ public class TrainController {
         return ResponseEntity.ok(ApiResponse.success(schedule, "Train schedule retrieved successfully", correlationId));
     }
 
+    @GetMapping("/{id}/coaches")
+    public ResponseEntity<ApiResponse<List<CoachDto>>> getTrainCoaches(
+            @PathVariable String id,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        List<CoachDto> coaches = trainService.getTrainCoaches(id);
+        return ResponseEntity.ok(ApiResponse.success(coaches, "Train coaches retrieved successfully", correlationId));
+    }
+
+    @GetMapping("/{id}/full")
+    public ResponseEntity<ApiResponse<FullTrainResponse>> getFullTrain(
+            @PathVariable String id,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        FullTrainResponse response = trainService.getFullTrain(id);
+        return ResponseEntity.ok(ApiResponse.success(response, "Full train profile retrieved successfully", correlationId));
+    }
+
+    @GetMapping("/rake-templates")
+    public ResponseEntity<ApiResponse<List<RakeTemplateDto>>> getRakeTemplates(
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        List<RakeTemplateDto> templates = trainService.getRakeTemplates();
+        return ResponseEntity.ok(ApiResponse.success(templates, "Standard rake templates retrieved successfully", correlationId));
+    }
+
+    @GetMapping("/rake-templates/{code}")
+    public ResponseEntity<ApiResponse<RakeTemplateDto>> getRakeTemplate(
+            @PathVariable String code,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        RakeTemplateDto template = trainService.getRakeTemplate(code);
+        return ResponseEntity.ok(ApiResponse.success(template, "Rake template retrieved successfully", correlationId));
+    }
+
+    // =========================================================================
+    // Admin Mutation Endpoints
+    // =========================================================================
+
+    @PostMapping("/full")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    public ResponseEntity<ApiResponse<FullTrainResponse>> createFullTrain(
+            @Valid @RequestBody CreateFullTrainRequest request,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        FullTrainResponse response = trainService.createFullTrain(request);
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(ApiResponse.success(response, response.getStatusMessage(), correlationId));
+    }
+
     @PostMapping
     @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<TrainDto>> createTrain(
@@ -116,6 +166,16 @@ public class TrainController {
                 .body(ApiResponse.success(saved, "Train coaches saved successfully", correlationId));
     }
 
+    @PostMapping("/{id}/rake-template/{code}")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    public ResponseEntity<ApiResponse<List<CoachDto>>> applyRakeTemplate(
+            @PathVariable String id,
+            @PathVariable String code,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        List<CoachDto> saved = trainService.applyRakeTemplate(id, code);
+        return ResponseEntity.ok(ApiResponse.success(saved, "Applied rake template " + code + " to train", correlationId));
+    }
+
     @PostMapping("/{id}/inventories/generate")
     @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
     public ResponseEntity<ApiResponse<String>> generateInventory(
@@ -124,5 +184,14 @@ public class TrainController {
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         trainService.generateRollingInventory(id, days);
         return ResponseEntity.ok(ApiResponse.success("Generated rolling inventories for " + days + " days", "Inventory generated successfully", correlationId));
+    }
+
+    @DeleteMapping("/{id}")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    public ResponseEntity<ApiResponse<Void>> deleteTrain(
+            @PathVariable String id,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        trainService.deleteTrain(id);
+        return ResponseEntity.ok(ApiResponse.success(null, "Train deleted successfully", correlationId));
     }
 }

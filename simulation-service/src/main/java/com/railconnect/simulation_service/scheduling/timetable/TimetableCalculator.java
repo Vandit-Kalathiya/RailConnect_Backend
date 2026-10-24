@@ -22,6 +22,81 @@ public class TimetableCalculator {
         return calculate(trainOperationId, route, journeyDate, DEFAULT_OPERATIONAL_BUFFER_SECONDS);
     }
 
+    public Timetable calculateFromCatalogSchedules(UUID trainOperationId, List<com.railconnect.simulation_service.client.dto.ScheduleCatalogDto> schedules, LocalDate journeyDate) {
+        if (schedules == null || schedules.isEmpty()) {
+            throw new IllegalArgumentException("Catalog schedules must not be empty");
+        }
+
+        List<ScheduleStop> stops = new ArrayList<>();
+        int seq = 1;
+        int n = schedules.size();
+
+        for (int i = 0; i < n; i++) {
+            com.railconnect.simulation_service.client.dto.ScheduleCatalogDto s = schedules.get(i);
+            boolean isSource = (i == 0);
+            boolean isDest = (i == n - 1);
+            int dayOffset = Math.max(0, s.getDayNumber() - 1);
+            LocalDate stopDate = journeyDate.plusDays(dayOffset);
+
+            java.time.LocalTime arrTime = parseTimeSafe(s.getArrivalTime());
+            java.time.LocalTime depTime = parseTimeSafe(s.getDepartureTime());
+
+            Instant scheduledArrival;
+            Instant scheduledDeparture;
+
+            if (isSource) {
+                if (depTime == null) depTime = java.time.LocalTime.of(6, 0);
+                scheduledDeparture = stopDate.atTime(depTime).toInstant(ZoneOffset.UTC);
+                scheduledArrival = scheduledDeparture;
+            } else if (isDest) {
+                if (arrTime == null) arrTime = (depTime != null ? depTime : java.time.LocalTime.of(12, 0));
+                scheduledArrival = stopDate.atTime(arrTime).toInstant(ZoneOffset.UTC);
+                scheduledDeparture = scheduledArrival;
+            } else {
+                if (arrTime == null && depTime != null) arrTime = depTime.minusMinutes(2);
+                if (depTime == null && arrTime != null) depTime = arrTime.plusMinutes(2);
+                if (arrTime == null) arrTime = java.time.LocalTime.of(8, 0);
+                if (depTime == null) depTime = arrTime.plusMinutes(2);
+
+                scheduledArrival = stopDate.atTime(arrTime).toInstant(ZoneOffset.UTC);
+                scheduledDeparture = stopDate.atTime(depTime).toInstant(ZoneOffset.UTC);
+            }
+
+            int dwellSec = (int) Math.max(0, Duration.between(scheduledArrival, scheduledDeparture).toSeconds());
+
+            stops.add(ScheduleStop.builder()
+                    .id(UUID.randomUUID())
+                    .trainOperationId(trainOperationId)
+                    .stationCode(s.getStationCode())
+                    .stationName(s.getStationCode())
+                    .platformNumber("1")
+                    .stopSequence(seq++)
+                    .scheduledArrival(scheduledArrival)
+                    .scheduledDeparture(scheduledDeparture)
+                    .dwellDurationSeconds(dwellSec)
+                    .distanceKm(s.getDistanceKm())
+                    .dayNumber(s.getDayNumber() > 0 ? s.getDayNumber() : 1)
+                    .isSource(isSource)
+                    .isDestination(isDest)
+                    .build());
+        }
+
+        return new Timetable(stops);
+    }
+
+    private java.time.LocalTime parseTimeSafe(String timeStr) {
+        if (timeStr == null || timeStr.isBlank()) return null;
+        try {
+            String clean = timeStr.trim();
+            if (clean.length() >= 5) {
+                return java.time.LocalTime.parse(clean.substring(0, 5));
+            }
+            return java.time.LocalTime.parse(clean);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
     public Timetable calculate(UUID trainOperationId, Route route, LocalDate journeyDate, int operationalBufferSeconds) {
         if (route == null || route.legs().isEmpty()) {
             throw new IllegalArgumentException("Route legs must not be empty");

@@ -1,5 +1,6 @@
 package com.railconnect.payment_service.service;
 
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.railconnect.common.constant.KafkaTopics;
 import com.railconnect.payment_service.domain.PaymentStatus;
 import com.railconnect.payment_service.domain.RefundStatus;
@@ -24,6 +25,9 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.ArrayDeque;
+import java.util.Deque;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 
@@ -38,19 +42,43 @@ public class WebhookIngestionService {
     private final PaymentRefundRepository refundRepository;
     private final PaymentOutboxService outboxService;
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    private final ObjectMapper objectMapper;
 
+    /**
+     * Primary constructor. Annotated explicitly because a second (test-facing) constructor exists,
+     * so Spring cannot infer which one to use.
+     */
+    @org.springframework.beans.factory.annotation.Autowired
     public WebhookIngestionService(PaymentProviderRegistry providerRegistry,
                                    WebhookEventRepository webhookEventRepository,
                                    PaymentTransactionRepository transactionRepository,
                                    PaymentRefundRepository refundRepository,
                                    PaymentOutboxService outboxService,
-                                   KafkaTemplate<String, Object> kafkaTemplate) {
+                                   KafkaTemplate<String, Object> kafkaTemplate,
+                                   ObjectMapper objectMapper) {
         this.providerRegistry = providerRegistry;
         this.webhookEventRepository = webhookEventRepository;
         this.transactionRepository = transactionRepository;
         this.refundRepository = refundRepository;
         this.outboxService = outboxService;
         this.kafkaTemplate = kafkaTemplate;
+        this.objectMapper = objectMapper;
+    }
+
+    /**
+     * Convenience constructor for callers that do not need payload re-serialisation.
+     *
+     * <p>Falls back to a default {@link ObjectMapper}, which is sufficient because the mapper is
+     * only used to round-trip the already-parsed webhook map.
+     */
+    public WebhookIngestionService(PaymentProviderRegistry providerRegistry,
+                                   WebhookEventRepository webhookEventRepository,
+                                   PaymentTransactionRepository transactionRepository,
+                                   PaymentRefundRepository refundRepository,
+                                   PaymentOutboxService outboxService,
+                                   KafkaTemplate<String, Object> kafkaTemplate) {
+        this(providerRegistry, webhookEventRepository, transactionRepository, refundRepository,
+                outboxService, kafkaTemplate, new ObjectMapper());
     }
 
     /**
@@ -124,27 +152,19 @@ public class WebhookIngestionService {
 
         try {
             PaymentProvider provider = providerRegistry.getProvider(webhookEvent.getProvider());
-            NormalizedWebhookEvent event = provider.parseWebhookEvent(
-                    null, Map.of()
-            ); // parses from stored rawPayload or reconstructed
 
-            String providerTxId = event.getProviderTransactionId();
-            if (providerTxId == null && webhookEvent.getRawPayload() != null) {
-                providerTxId = extractProviderTxId(webhookEvent.getRawPayload());
+            // Re-parse the stored raw payload. Parsing a null body (as this previously did) threw
+            // for every event, so no webhook ever advanced a transaction.
+            NormalizedWebhookEvent event = parseStoredEvent(provider, webhookEvent);
+            if (event == null) {
+                webhookEvent.setProcessed(true);
+                webhookEvent.setProcessedAt(Instant.now());
+                webhookEvent.setFailureReason("Unparseable stored payload");
+                webhookEventRepository.save(webhookEvent);
+                return;
             }
 
-            PaymentTransaction tx = null;
-            if (providerTxId != null) {
-                tx = transactionRepository.findByProviderTransactionId(providerTxId).orElse(null);
-            }
-
-            // Fallback: search by internal transactionId from metadata
-            if (tx == null && webhookEvent.getRawPayload() != null) {
-                String txId = extractInternalTxId(webhookEvent.getRawPayload());
-                if (txId != null) {
-                    tx = transactionRepository.findById(txId).orElse(null);
-                }
-            }
+            PaymentTransaction tx = resolveTransaction(event, webhookEvent);
 
             if (tx != null) {
                 // Apply Payment status transition
@@ -232,12 +252,111 @@ public class WebhookIngestionService {
         return null;
     }
 
-    private String extractInternalTxId(Map<String, Object> payload) {
-        if (payload.containsKey("notes") && payload.get("notes") instanceof Map<?, ?> notes) {
-            return (String) notes.get("transactionId");
+    /**
+     * Re-serialises the stored raw payload and hands it back to the provider parser.
+     *
+     * <p>Webhook signature verification does not apply here: the payload was already verified and
+     * persisted during {@link #ingestWebhook}, and re-verifying would require the original headers,
+     * which are intentionally not stored.
+     *
+     * @return the parsed event, or null when the stored payload cannot be read.
+     */
+    private NormalizedWebhookEvent parseStoredEvent(PaymentProvider provider, WebhookEvent webhookEvent) {
+        Map<String, Object> raw = webhookEvent.getRawPayload();
+        if (raw == null || raw.isEmpty()) {
+            log.warn("Webhook event {} has no stored payload to process", webhookEvent.getId());
+            return null;
         }
-        if (payload.containsKey("metadata") && payload.get("metadata") instanceof Map<?, ?> metadata) {
-            return (String) metadata.get("transactionId");
+        try {
+            byte[] payload = objectMapper.writeValueAsBytes(raw);
+            return provider.parseWebhookEvent(payload, Map.of());
+        } catch (Exception e) {
+            log.error("Failed to re-parse stored webhook payload for event {}: {}",
+                    webhookEvent.getId(), e.getMessage());
+            return null;
+        }
+    }
+
+    /**
+     * Resolves the transaction a webhook refers to.
+     *
+     * <p>Providers identify payments differently from the order stored on the transaction, so this
+     * tries, in order: the provider transaction id, the id embedded in provider metadata/notes,
+     * then a raw scan of the payload for any value matching a known transaction.
+     */
+    private PaymentTransaction resolveTransaction(NormalizedWebhookEvent event,
+                                                  WebhookEvent webhookEvent) {
+        if (event.getProviderTransactionId() != null) {
+            PaymentTransaction tx = transactionRepository
+                    .findByProviderTransactionId(event.getProviderTransactionId())
+                    .orElse(null);
+            if (tx != null) {
+                return tx;
+            }
+        }
+
+        Map<String, Object> raw = webhookEvent.getRawPayload();
+        if (raw == null) {
+            return null;
+        }
+
+        // Razorpay: notes.transactionId. Cashfree: order_tags.transactionId.
+        String internalId = extractInternalTxId(raw);
+        if (internalId != null) {
+            PaymentTransaction tx = transactionRepository.findById(internalId).orElse(null);
+            if (tx != null) {
+                return tx;
+            }
+        }
+
+        // Cashfree orders are keyed by order_id, which the transaction already stores; a webhook
+        // for a refund carries order_id under the refund entity instead.
+        String orderId = extractOrderId(raw);
+        if (orderId != null) {
+            return transactionRepository.findByProviderTransactionId(orderId).orElse(null);
+        }
+        return null;
+    }
+
+    /** Digs {@code transactionId} out of Razorpay notes or Cashfree order_tags. */
+    private String extractInternalTxId(Map<String, Object> payload) {
+        String direct = findNestedString(payload, "transactionId");
+        if (direct != null) {
+            return direct;
+        }
+        return findNestedString(payload, "metadata");
+    }
+
+    /** Digs an {@code order_id} out of a nested webhook payload. */
+    private String extractOrderId(Map<String, Object> payload) {
+        return findNestedString(payload, "order_id");
+    }
+
+    /**
+     * Breadth-first search for the first non-blank string value stored under {@code key} at any
+     * depth. Bounded to avoid pathological payloads.
+     */
+    private String findNestedString(Map<String, Object> payload, String key) {
+        Deque<Object> queue = new ArrayDeque<>();
+        queue.add(payload);
+        int visited = 0;
+        while (!queue.isEmpty() && visited < 200) {
+            Object current = queue.poll();
+            visited++;
+            if (current instanceof Map<?, ?> map) {
+                for (Map.Entry<?, ?> entry : map.entrySet()) {
+                    String k = String.valueOf(entry.getKey());
+                    Object v = entry.getValue();
+                    if (key.equals(k) && v instanceof String s && !s.isBlank()) {
+                        return s;
+                    }
+                    if (v instanceof Map<?, ?> || v instanceof List<?>) {
+                        queue.add(v);
+                    }
+                }
+            } else if (current instanceof List<?> list) {
+                queue.addAll(list);
+            }
         }
         return null;
     }

@@ -45,6 +45,11 @@ public class BookingEventProducer implements BookingEventPublisher {
         publish("TatkalBookingOpened", trainId, payload);
     }
 
+    @Override
+    public void publishDepartureReminder(String pnr, Object payload) {
+        publish("DepartureReminder", pnr, payload);
+    }
+
     private void publish(String eventType, String aggregateId, Object payload) {
         String correlationId = CorrelationContext.getCorrelationId();
         EventEnvelope<Object> envelope = EventEnvelope.of(eventType, SOURCE, correlationId, payload);

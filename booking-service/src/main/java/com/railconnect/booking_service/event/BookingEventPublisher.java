@@ -6,4 +6,5 @@ public interface BookingEventPublisher {
     void publishBookingCancelled(String pnr, Object payload);
     void publishBookingExpired(String pnr, Object payload);
     void publishTatkalBookingOpened(String trainId, Object payload);
+    void publishDepartureReminder(String pnr, Object payload);
 }

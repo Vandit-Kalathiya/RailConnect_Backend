@@ -6,6 +6,7 @@ import com.railconnect.payment_service.domain.PaymentMethodType;
 import com.railconnect.payment_service.domain.PaymentProviderType;
 import com.railconnect.payment_service.domain.PaymentStatus;
 import com.railconnect.payment_service.domain.RefundStatus;
+import com.railconnect.payment_service.exception.ProviderRequestFailedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -73,9 +74,11 @@ class CashfreeProviderContractTest {
                 PaymentMethodType.CARD, "idem_123"
         );
 
+        // A domain exception is raised rather than a raw IllegalArgumentException, so the global
+        // handler can map it to a proper 4xx provider error instead of a 500.
         assertThatThrownBy(() -> provider.initiatePayment(request))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessageContaining("Cashfree only supports INR currency");
+                .isInstanceOf(ProviderRequestFailedException.class)
+                .hasMessageContaining("INR only");
     }
 
     @Test
@@ -184,7 +187,8 @@ class CashfreeProviderContractTest {
 
         assertThat(event.getEventType()).isEqualTo("PAYMENT_SUCCESS_WEBHOOK");
         assertThat(event.getProviderTransactionId()).isEqualTo("tx_order_101");
-        assertThat(event.getProviderEventId()).isEqualTo("PAYMENT_SUCCESS_WEBHOOK_1453002795");
+        // Dedupe key is "EVENT:entity" so the boundary is unambiguous for numeric provider ids.
+        assertThat(event.getProviderEventId()).isEqualTo("PAYMENT_SUCCESS_WEBHOOK:1453002795");
         assertThat(event.getAmount()).isEqualByComparingTo(new BigDecimal("1500.00"));
         assertThat(event.getCurrency()).isEqualTo("INR");
         assertThat(event.getPaymentStatus()).isEqualTo(PaymentStatus.CAPTURED);
@@ -246,7 +250,7 @@ class CashfreeProviderContractTest {
         assertThat(event.getEventType()).isEqualTo("REFUND_STATUS_WEBHOOK");
         assertThat(event.getProviderTransactionId()).isEqualTo("tx_order_101");
         assertThat(event.getProviderRefundId()).isEqualTo("998877");
-        assertThat(event.getProviderEventId()).isEqualTo("REFUND_STATUS_WEBHOOK_998877");
+        assertThat(event.getProviderEventId()).isEqualTo("REFUND_STATUS_WEBHOOK:998877");
         assertThat(event.getAmount()).isEqualByComparingTo(new BigDecimal("500.00"));
         assertThat(event.getRefundStatus()).isEqualTo(RefundStatus.REFUND_COMPLETED);
     }

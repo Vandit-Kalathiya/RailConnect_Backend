@@ -56,18 +56,29 @@ spring:
 railconnect:
   payment:
     razorpay:
-      key-id: ${RAZORPAY_KEY_ID}
-      key-secret: ${RAZORPAY_KEY_SECRET}
-      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:rzp_webhook_secret_mock}
-      enabled: true
+      key-id: ${RAZORPAY_KEY_ID:}
+      key-secret: ${RAZORPAY_KEY_SECRET:}
+      # Secret configured on the Razorpay dashboard webhook endpoint. Without it, webhook
+      # ingestion is rejected rather than trusted.
+      webhook-secret: ${RAZORPAY_WEBHOOK_SECRET:}
+      # MANUAL => backend calls POST /payments/:id/capture after signature verification.
+      # AUTO   => Razorpay captures on authorization; backend only verifies.
+      capture-mode: ${RAZORPAY_CAPTURE_MODE:MANUAL}
+      callback-url: ${RAZORPAY_CALLBACK_URL:}
+      enabled: ${RAZORPAY_ENABLED:true}
     cashfree:
-      app-id: ${CASHFREE_APP_ID}
-      secret-key: ${CASHFREE_SECRET_KEY}
+      app-id: ${CASHFREE_APP_ID:}
+      secret-key: ${CASHFREE_SECRET_KEY:}
       environment: ${CASHFREE_ENV:SANDBOX}
       api-version: ${CASHFREE_API_VERSION:2023-08-01}
-      enabled: true
+      return-url: ${CASHFREE_RETURN_URL:}
+      enabled: ${CASHFREE_ENABLED:true}
     idempotency-ttl-hours: 24
-    expiry-ttl-minutes: 15
+    # A customer has exactly this long to complete payment before the pending transaction is
+    # expired and the held inventory is released. Five minutes is the product requirement; it is
+    # the single source of truth for the client-facing countdown (see `paymentWindowSeconds` in
+    # the initiate response), so the timer and the sweeper can never disagree.
+    expiry-ttl-minutes: ${PAYMENT_WINDOW_MINUTES:5}
     reconciliation-stale-minutes: 30
     outbox-batch-size: 50
 

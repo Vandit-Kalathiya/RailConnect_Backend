@@ -99,6 +99,10 @@ public class BookingServiceImpl implements BookingService {
 
         String pnr = generatePnr();
 
+        String initialStatus = (request.getStatus() != null && !request.getStatus().isBlank())
+                ? request.getStatus()
+                : "INITIATED";
+
         Booking booking = new Booking(
                 UUID.randomUUID().toString(),
                 pnr,
@@ -112,13 +116,23 @@ public class BookingServiceImpl implements BookingService {
                 request.getTravelClass(),
                 request.getQuota(),
                 request.getTotalFare(),
-                "INITIATED"
+                initialStatus
         );
+        booking.setDepartureTime(request.getDepartureTime());
+        if (request.getHoldReference() != null && !request.getHoldReference().isBlank()) {
+            booking.setHoldReference(request.getHoldReference());
+        }
 
         Booking savedBooking = bookingRepository.save(booking);
 
         List<BookingPassenger> passengers = new ArrayList<>();
+        int pIndex = 1;
         for (CreateBookingRequest.CreateBookingPassengerRequest pReq : request.getPassengers()) {
+            String seat = pReq.getAllocatedSeat();
+            if (seat == null || seat.isBlank()) {
+                seat = generateSeatAllocation(request.getTravelClass(), pIndex, pReq.getBerthPreference());
+            }
+            String pStatus = "CONFIRMED".equalsIgnoreCase(initialStatus) ? "CONFIRMED" : "PENDING";
             BookingPassenger bp = new BookingPassenger(
                     UUID.randomUUID().toString(),
                     savedBooking,
@@ -126,10 +140,11 @@ public class BookingServiceImpl implements BookingService {
                     pReq.getAge(),
                     pReq.getGender(),
                     pReq.getBerthPreference(),
-                    null,
-                    "PENDING"
+                    seat,
+                    pStatus
             );
             passengers.add(passengerRepository.save(bp));
+            pIndex++;
         }
 
         savedBooking.setPassengers(passengers);
@@ -152,22 +167,26 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.findByPnr(pnr)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
 
-        booking.setStatus(status != null ? status : "CONFIRMED");
-        booking.setHoldReference(holdReference);
+        String targetStatus = status != null ? status : "CONFIRMED";
+        booking.setStatus(targetStatus);
+        if (holdReference != null && !holdReference.isBlank()) {
+            booking.setHoldReference(holdReference);
+        }
         booking.setUpdatedAt(Instant.now());
 
         List<BookingPassenger> passengers = passengerRepository.findByBookingId(booking.getId());
         for (int i = 0; i < passengers.size(); i++) {
             BookingPassenger p = passengers.get(i);
-            if (allocatedSeats != null && i < allocatedSeats.size()) {
+            if (allocatedSeats != null && i < allocatedSeats.size() && allocatedSeats.get(i) != null && !allocatedSeats.get(i).isBlank()) {
                 p.setAllocatedSeat(allocatedSeats.get(i));
+            } else if (p.getAllocatedSeat() == null || p.getAllocatedSeat().isBlank()) {
+                p.setAllocatedSeat(generateSeatAllocation(booking.getTravelClass(), i + 1, p.getBerthPreference()));
             }
-            p.setStatus(booking.getStatus());
+            p.setStatus(targetStatus);
             passengerRepository.save(p);
         }
 
         Booking saved = bookingRepository.save(booking);
-        saved.setPassengers(passengers);
 
         auditLogRepository.save(new BookingAuditLog(
                 UUID.randomUUID().toString(),
@@ -332,6 +351,7 @@ public class BookingServiceImpl implements BookingService {
                 booking.getOriginStationCode(),
                 booking.getDestinationStationCode(),
                 booking.getTravelDate(),
+                booking.getDepartureTime(),
                 booking.getTravelClass(),
                 booking.getQuota(),
                 booking.getTotalFare(),
@@ -341,6 +361,46 @@ public class BookingServiceImpl implements BookingService {
                 booking.getCreatedAt(),
                 booking.getUpdatedAt()
         );
+    }
+
+    private String generateSeatAllocation(String travelClass, int passengerIndex, String berthPreference) {
+        String cls = (travelClass != null) ? travelClass.trim().toUpperCase() : "3A";
+        String pref = (berthPreference != null && !berthPreference.isBlank()) ? berthPreference.toUpperCase() : null;
+
+        return switch (cls) {
+            case "1A", "FIRST_AC" -> {
+                String bType = pref != null ? pref : "LOWER";
+                yield "H1-Cabin " + (char) ('A' + ((passengerIndex - 1) / 2)) + " (" + bType + ")";
+            }
+            case "2A", "SECOND_AC" -> {
+                int seatNum = 20 + passengerIndex;
+                String bType = pref != null ? pref : (passengerIndex % 2 == 1 ? "LOWER" : "UPPER");
+                yield "A1-" + seatNum + " (" + bType + ")";
+            }
+            case "CC", "AC_CHAIR_CAR" -> {
+                int seatNum = 12 + passengerIndex;
+                String pos = pref != null ? pref : (passengerIndex % 2 == 1 ? "WINDOW" : "AISLE");
+                yield "C1-" + seatNum + " (" + pos + ")";
+            }
+            case "EC", "EXECUTIVE_CHAIR_CAR", "EXEC_CHAIR_CAR" -> {
+                int seatNum = 8 + passengerIndex;
+                yield "E1-" + seatNum + " (WINDOW)";
+            }
+            case "SL", "SLEEPER" -> {
+                int seatNum = 30 + passengerIndex;
+                String bType = pref != null ? pref : (passengerIndex % 3 == 1 ? "LOWER" : passengerIndex % 3 == 2 ? "MIDDLE" : "UPPER");
+                yield "S2-" + seatNum + " (" + bType + ")";
+            }
+            case "2S", "SECOND_SEATING" -> {
+                int seatNum = 40 + passengerIndex;
+                yield "D1-" + seatNum + " (WINDOW)";
+            }
+            default -> { // 3A, 3E, THIRD_AC
+                int seatNum = 20 + passengerIndex;
+                String bType = pref != null ? pref : (passengerIndex % 3 == 1 ? "LOWER" : passengerIndex % 3 == 2 ? "MIDDLE" : "UPPER");
+                yield "B2-" + seatNum + " (" + bType + ")";
+            }
+        };
     }
 
     private BookingPassengerDto mapPassengerToDto(BookingPassenger passenger) {

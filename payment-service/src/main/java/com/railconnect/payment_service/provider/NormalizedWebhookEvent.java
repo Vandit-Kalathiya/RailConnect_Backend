@@ -23,6 +23,8 @@ public class NormalizedWebhookEvent {
     private final RefundStatus refundStatus;
     private final Map<String, Object> rawPayload;
     private final Instant eventTimestamp;
+    private final String paymentMethodRaw;
+    private final String failureReason;
 
     public NormalizedWebhookEvent(String eventType,
                                   String providerEventId,
@@ -34,6 +36,22 @@ public class NormalizedWebhookEvent {
                                   RefundStatus refundStatus,
                                   Map<String, Object> rawPayload,
                                   Instant eventTimestamp) {
+        this(eventType, providerEventId, providerTransactionId, providerRefundId, amount, currency,
+                paymentStatus, refundStatus, rawPayload, eventTimestamp, null, null);
+    }
+
+    public NormalizedWebhookEvent(String eventType,
+                                  String providerEventId,
+                                  String providerTransactionId,
+                                  String providerRefundId,
+                                  BigDecimal amount,
+                                  String currency,
+                                  PaymentStatus paymentStatus,
+                                  RefundStatus refundStatus,
+                                  Map<String, Object> rawPayload,
+                                  Instant eventTimestamp,
+                                  String paymentMethodRaw,
+                                  String failureReason) {
         this.eventType = eventType;
         this.providerEventId = providerEventId;
         this.providerTransactionId = providerTransactionId;
@@ -44,6 +62,8 @@ public class NormalizedWebhookEvent {
         this.refundStatus = refundStatus;
         this.rawPayload = rawPayload != null ? Collections.unmodifiableMap(rawPayload) : Collections.emptyMap();
         this.eventTimestamp = eventTimestamp != null ? eventTimestamp : Instant.now();
+        this.paymentMethodRaw = paymentMethodRaw;
+        this.failureReason = failureReason;
     }
 
     public String getEventType() {
@@ -84,5 +104,15 @@ public class NormalizedWebhookEvent {
 
     public Instant getEventTimestamp() {
         return eventTimestamp;
+    }
+
+    /** Provider-native instrument used (e.g. {@code upi}, {@code card}), when reported. */
+    public String getPaymentMethodRaw() {
+        return paymentMethodRaw;
+    }
+
+    /** Human-readable decline reason supplied by the provider, when present. */
+    public String getFailureReason() {
+        return failureReason;
     }
 }

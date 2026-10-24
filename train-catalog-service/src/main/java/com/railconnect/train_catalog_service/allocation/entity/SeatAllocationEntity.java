@@ -46,10 +46,18 @@ public class SeatAllocationEntity {
     @Column(name = "strategy_used", nullable = false)
     private String strategyUsed;
 
-    @Column(name = "hold_reference", unique = true)
+    /**
+     * Legacy hold handle. Seats are no longer held, so this is left null for new allocations.
+     * The column is retained for historical rows and for the booking-service contract.
+     */
+    @Column(name = "hold_reference")
     private String holdReference;
 
-    @Column(name = "expires_at", nullable = false)
+    /**
+     * Legacy hold deadline. Null for every allocation created after holds were retired; nothing
+     * expires a seat any more.
+     */
+    @Column(name = "expires_at")
     private Instant expiresAt;
 
     @Column(name = "created_at", nullable = false)

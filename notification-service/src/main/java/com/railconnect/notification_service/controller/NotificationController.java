@@ -10,6 +10,8 @@ import com.railconnect.notification_service.dto.SendNotificationRequest;
 import com.railconnect.notification_service.service.NotificationService;
 import com.railconnect.notification_service.service.RealtimePushService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.http.HttpStatus;
@@ -25,11 +27,16 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.time.Instant;
+import java.time.format.DateTimeParseException;
+import java.util.List;
 import java.util.Map;
 
 @RestController
 @RequestMapping("/api/v1/notifications")
 public class NotificationController {
+
+    private static final Logger log = LoggerFactory.getLogger(NotificationController.class);
 
     private final NotificationService notificationService;
     private final RealtimePushService realtimePushService;
@@ -90,6 +97,56 @@ public class NotificationController {
         String userId = resolveUserId(userIdHeader);
         long count = notificationService.getUnreadCount(userId);
         return ResponseEntity.ok(ApiResponse.success(Map.of("unreadCount", count), "Unread notification count retrieved", correlationId));
+    }
+
+    /**
+     * Gap recovery for the real-time channel.
+     *
+     * <p>Called by the client immediately after a WebSocket (re)connect to fetch anything that
+     * was published while the socket was down. This is what makes the socket safe to lose: the
+     * real-time path is a latency optimization, and this endpoint is the correctness backstop.
+     *
+     * @param since ISO-8601 instant of the newest notification the client already holds;
+     *              omit to fetch the most recent window.
+     */
+    @GetMapping("/sync")
+    public ResponseEntity<ApiResponse<List<NotificationDto>>> syncSince(
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
+            @RequestParam(required = false) String since,
+            @RequestParam(defaultValue = "100") int limit,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String userId = resolveUserId(userIdHeader);
+
+        Instant sinceInstant = null;
+        if (since != null && !since.isBlank()) {
+            try {
+                sinceInstant = Instant.parse(since.trim());
+            } catch (DateTimeParseException ex) {
+                // A malformed cursor must not fail the whole sync — fall back to the recent window
+                // so the client still converges instead of showing stale data indefinitely.
+                log.warn(">> [NOTIFICATION SYNC] Ignoring unparseable 'since' cursor '{}': {}", since, ex.getMessage());
+            }
+        }
+
+        List<NotificationDto> missed = notificationService.getNotificationsSince(userId, sinceInstant, limit);
+        return ResponseEntity.ok(ApiResponse.success(missed,
+                "Missed notifications retrieved successfully", correlationId));
+    }
+
+    /**
+     * Presence/delivery diagnostics for the real-time channel.
+     *
+     * <p>Answers the operational question "is this user actually connected?" without shelling
+     * into the box. Without it, a silent real-time failure is indistinguishable from a user
+     * simply having no new notifications.
+     */
+    @GetMapping("/realtime/status")
+    @com.railconnect.common.annotation.RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR, SecurityConstants.ROLE_SYSTEM})
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getRealtimeStatus(
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        return ResponseEntity.ok(ApiResponse.success(
+                realtimePushService.presenceSnapshot(),
+                "Realtime channel status retrieved", correlationId));
     }
 
     @PutMapping("/{id}/read")

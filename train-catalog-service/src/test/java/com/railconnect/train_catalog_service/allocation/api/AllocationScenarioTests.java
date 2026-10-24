@@ -206,7 +206,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(1, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("FAST_1_2", result.strategyUsed());
             assertEquals(1, result.assignments().size());
             assertNotNull(result.explanation());
@@ -219,7 +219,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(2, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("FAST_1_2", result.strategyUsed());
             assertEquals(2, result.assignments().size());
         }
@@ -230,7 +230,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(3, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("MEDIUM_3_4", result.strategyUsed());
             assertEquals(3, result.assignments().size());
         }
@@ -241,7 +241,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(4, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("MEDIUM_3_4", result.strategyUsed());
             assertEquals(4, result.assignments().size());
         }
@@ -252,7 +252,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(5, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("COMPLEX_5_6", result.strategyUsed());
             assertEquals(5, result.assignments().size());
         }
@@ -263,7 +263,7 @@ class AllocationScenarioTests {
             SeatAllocationRequest req = buildRequest(6, "S1", false);
             SeatAllocationResult result = facade.allocate(req);
 
-            assertEquals(AllocationStatus.HELD, result.status());
+            assertEquals(AllocationStatus.CONFIRMED, result.status());
             assertEquals("COMPLEX_5_6", result.strategyUsed());
             assertEquals(6, result.assignments().size());
         }

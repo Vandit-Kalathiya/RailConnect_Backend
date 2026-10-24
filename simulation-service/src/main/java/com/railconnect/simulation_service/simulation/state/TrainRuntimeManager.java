@@ -58,6 +58,10 @@ public class TrainRuntimeManager {
         }
     }
 
+    public void unregister(UUID operationId) {
+        remove(operationId);
+    }
+
     public void clear() {
         activeStates.clear();
     }

@@ -10,17 +10,22 @@ import com.railconnect.notification_service.event.NotificationEventPublisher;
 import com.railconnect.notification_service.repository.DeviceTokenRepository;
 import com.railconnect.notification_service.repository.NotificationRepository;
 import org.springframework.data.domain.Page;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.List;
 import java.util.UUID;
 
 @Service
 public class NotificationServiceImpl implements NotificationService {
 
     private static final org.slf4j.Logger log = org.slf4j.LoggerFactory.getLogger(NotificationServiceImpl.class);
+
+    /** Upper bound on catch-up results, so a reconnect cannot pull unbounded history. */
+    private static final int MAX_SYNC_LIMIT = 200;
 
     private final NotificationRepository notificationRepository;
     private final DeviceTokenRepository deviceTokenRepository;
@@ -94,6 +99,23 @@ public class NotificationServiceImpl implements NotificationService {
     public Page<NotificationDto> getUserInbox(String userId, Pageable pageable) {
         return notificationRepository.findByUserIdOrderByCreatedAtDesc(userId, pageable)
                 .map(this::mapToDto);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<NotificationDto> getNotificationsSince(String userId, Instant since, int limit) {
+        if (userId == null || userId.isBlank()) {
+            return List.of();
+        }
+        // Clamp the limit: an unbounded catch-up query lets a reconnecting client pull the
+        // user's entire history into memory in one request.
+        int safeLimit = Math.min(Math.max(limit, 1), MAX_SYNC_LIMIT);
+        Instant from = since != null ? since : Instant.EPOCH;
+
+        return notificationRepository.findSince(userId, from, PageRequest.of(0, safeLimit))
+                .stream()
+                .map(this::mapToDto)
+                .toList();
     }
 
     @Override

@@ -112,6 +112,18 @@
 		</dependency>
 
 		<!-- Testing -->
+		<!--
+			spring-boot-starter-test brings JUnit Jupiter, Mockito, AssertJ and spring-test.
+			It was missing from this module, which made every test class here fail to compile
+			(JpaRepository, SimpMessagingTemplate, Message<?> were all unresolvable). Because
+			surefire aborts on the first compilation error, the suite appeared to run while
+			silently executing almost nothing.
+		-->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-test</artifactId>
+			<scope>test</scope>
+		</dependency>
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-webmvc-test</artifactId>

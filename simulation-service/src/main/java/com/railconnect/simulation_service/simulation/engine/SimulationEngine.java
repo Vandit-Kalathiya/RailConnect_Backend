@@ -64,12 +64,25 @@ public class SimulationEngine {
         for (TrainOperation op : operations) {
             TrainRuntimeState state = TrainRuntimeState.fromOperation(op);
 
-            // Populate initial track section and route details from first stop
+            // Populate initial track section, platform, and GPS coordinates from first stop
             List<ScheduleStop> stops = scheduleStopRepository.findByTrainOperationIdOrderByStopSequenceAsc(op.getId());
-            if (stops.size() >= 2) {
-                state.setCurrentStationId(stops.get(0).getId());
-                state.setNextStationId(stops.get(1).getId());
-                state.setCurrentSectionId(UUID.randomUUID());
+            if (!stops.isEmpty()) {
+                ScheduleStop firstStop = stops.get(0);
+                state.setCurrentStationCode(firstStop.getStationCode());
+                state.setCurrentPlatformNumber(firstStop.getPlatformNumber() != null ? firstStop.getPlatformNumber() : "1");
+                state.setCurrentStationId(firstStop.getId());
+
+                com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.Coordinate c =
+                        com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.getCoordinate(firstStop.getStationCode());
+                state.setLatitude(c.latitude());
+                state.setLongitude(c.longitude());
+
+                if (stops.size() >= 2) {
+                    ScheduleStop secondStop = stops.get(1);
+                    state.setNextStationCode(secondStop.getStationCode());
+                    state.setNextStationId(secondStop.getId());
+                    state.setCurrentSectionId(UUID.randomUUID());
+                }
             }
 
             trainRuntimeManager.register(state);
@@ -242,16 +255,26 @@ public class SimulationEngine {
             trackManager.releaseSection(state.getCurrentSectionId(), state.getTrainOperationId());
         }
 
-        String stationCode = "STN";
-        String platform = platformManager.assignPlatform(stationCode, state.getTrainOperationId());
-        state.setCurrentPlatformId(UUID.randomUUID());
-
-        // Check if destination
         List<ScheduleStop> stops = scheduleStopRepository.findByTrainOperationIdOrderByStopSequenceAsc(state.getTrainOperationId());
         int nextSeq = state.getCurrentStopSequence() + 1;
         state.setCurrentStopSequence(nextSeq);
 
         Optional<ScheduleStop> currentStopOpt = stops.stream().filter(s -> s.getStopSequence() == nextSeq).findFirst();
+        String stationCode = currentStopOpt.map(ScheduleStop::getStationCode).filter(s -> s != null && !s.isBlank())
+                .orElse(state.getNextStationCode() != null ? state.getNextStationCode() : "STN");
+        String platform = currentStopOpt.map(ScheduleStop::getPlatformNumber).filter(p -> p != null && !p.isBlank())
+                .orElse("1");
+
+        platformManager.assignPlatform(stationCode, state.getTrainOperationId());
+        state.setCurrentPlatformId(UUID.randomUUID());
+        state.setCurrentStationCode(stationCode);
+        state.setCurrentPlatformNumber(platform);
+        state.setPercentThroughSection(0.0);
+
+        com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.Coordinate stnCoord =
+                com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.getCoordinate(stationCode);
+        state.setLatitude(stnCoord.latitude());
+        state.setLongitude(stnCoord.longitude());
 
         if (currentStopOpt.isPresent() && currentStopOpt.get().isDestination()) {
             state.setState(TrainLifecycleState.ARRIVED_DESTINATION);
@@ -262,12 +285,14 @@ public class SimulationEngine {
 
         // Intermediate dwell
         state.setState(TrainLifecycleState.DWELLING);
-        int dwellSeconds = currentStopOpt.map(ScheduleStop::getDwellDurationSeconds).orElse(180);
+        int dwellSeconds = currentStopOpt.map(ScheduleStop::getDwellDurationSeconds).filter(d -> d > 0).orElse(180);
         state.setDwellUntil(now.plusSeconds(dwellSeconds));
 
         // Prepare next leg
         Optional<ScheduleStop> nextStopOpt = stops.stream().filter(s -> s.getStopSequence() == nextSeq + 1).findFirst();
         if (nextStopOpt.isPresent()) {
+            state.setNextStationCode(nextStopOpt.get().getStationCode());
+            state.setNextStationId(nextStopOpt.get().getId());
             state.setCurrentSectionId(UUID.randomUUID());
         }
     }
@@ -277,7 +302,9 @@ public class SimulationEngine {
         state.setState(TrainLifecycleState.RUNNING);
         state.setPercentThroughSection(0.0);
 
-        platformManager.releasePlatform("STN", "1", state.getTrainOperationId());
+        String stationCode = state.getCurrentStationCode() != null ? state.getCurrentStationCode() : "STN";
+        String platform = state.getCurrentPlatformNumber() != null ? state.getCurrentPlatformNumber() : "1";
+        platformManager.releasePlatform(stationCode, platform, state.getTrainOperationId());
         state.setCurrentPlatformId(null);
 
         if (state.getCurrentSectionId() != null) {

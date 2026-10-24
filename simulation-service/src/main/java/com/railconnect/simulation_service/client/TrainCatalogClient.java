@@ -8,6 +8,8 @@ import com.railconnect.simulation_service.client.dto.TrainCatalogDto;
 import org.springframework.cloud.openfeign.FeignClient;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 import java.util.List;
 
@@ -34,4 +36,9 @@ public interface TrainCatalogClient {
 
     @GetMapping("/api/v1/trains/{id}/coaches")
     ApiResponse<List<CoachCatalogDto>> getTrainCoaches(@PathVariable("id") String id);
+
+    @PostMapping("/api/v1/trains/{id}/schedules")
+    ApiResponse<List<ScheduleCatalogDto>> saveTrainSchedules(
+            @PathVariable("id") String id,
+            @RequestBody List<ScheduleCatalogDto> schedules);
 }

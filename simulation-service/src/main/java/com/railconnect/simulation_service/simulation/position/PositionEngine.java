@@ -44,8 +44,16 @@ public class PositionEngine {
         double deltaPercent = distanceCoveredKm / Math.max(0.1, distanceKm);
         double newPercent = Math.min(1.0, state.getPercentThroughSection() + deltaPercent);
 
-        double lat = state.getLatitude();
-        double lon = state.getLongitude();
+        String currStn = state.getCurrentStationCode();
+        String nextStn = state.getNextStationCode() != null ? state.getNextStationCode() : state.getDestinationStationCode();
+
+        com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.Coordinate c1 =
+                com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.getCoordinate(currStn);
+        com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.Coordinate c2 =
+                com.railconnect.simulation_service.domain.network.StationCoordinatesHelper.getCoordinate(nextStn);
+
+        double lat = c1.latitude() + (c2.latitude() - c1.latitude()) * newPercent;
+        double lon = c1.longitude() + (c2.longitude() - c1.longitude()) * newPercent;
 
         state.updatePosition(speedKmh, newPercent, lat, lon, now);
 

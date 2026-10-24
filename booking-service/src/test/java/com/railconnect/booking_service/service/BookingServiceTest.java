@@ -205,4 +205,21 @@ class BookingServiceTest {
         assertEquals("CANCELLED", sampleBooking.getStatus());
         verify(eventPublisher, times(1)).publishBookingCancelled(eq("2849102847"), any());
     }
+
+    @Test
+    void testConfirmBookingAllocatesSeatsWhenNotProvided() {
+        BookingPassenger p1 = new BookingPassenger("p-1", sampleBooking, "John Doe", 30, "MALE", "LOWER", null, "PENDING");
+        when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
+        when(passengerRepository.findByBookingId("booking-1")).thenReturn(Collections.singletonList(p1));
+        when(bookingRepository.save(any(Booking.class))).thenReturn(sampleBooking);
+
+        BookingDto confirmed = bookingService.confirmBooking("2849102847", "HOLD-XYZ", null, "CONFIRMED");
+
+        assertNotNull(confirmed);
+        assertEquals("CONFIRMED", confirmed.getStatus());
+        assertNotNull(p1.getAllocatedSeat());
+        assertTrue(p1.getAllocatedSeat().contains("B2-21"));
+        assertEquals("CONFIRMED", p1.getStatus());
+        verify(eventPublisher, times(1)).publishBookingConfirmed(eq("2849102847"), any());
+    }
 }
