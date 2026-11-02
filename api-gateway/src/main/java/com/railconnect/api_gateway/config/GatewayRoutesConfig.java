@@ -95,32 +95,12 @@ public class GatewayRoutesConfig {
                         .uri(notificationServiceUrl))
 
                 // Notification Service - Real-Time WebSocket & STOMP Broker
-                //
-                // WebSocket upgrade handshakes are NOT subject to the same-origin policy, so the
-                // browser sends a real `Origin` header on cross-origin handshakes. Two things must
-                // hold for the upgrade to survive the proxy hop:
-                //
-                //  1. `Origin` must be stripped on EVERY path (SockJS and native), not just SockJS.
-                //     A downstream origin check passes when the header is absent; when it is present
-                //     but unvalidated, Tomcat's OriginHandshakeInterceptor rejects the handshake.
-                //  2. No `Access-Control-*` header may be added to the 101 Switching Protocols
-                //     response. The browser does not evaluate CORS for WebSocket, and echoing
-                //     credentials headers onto an upgrade response is invalid per the CORS spec.
-                //
-                // Therefore the global CorsWebFilter is excluded for /ws-notify (see CorsConfig)
-                // and both request and response Origin/CORS headers are removed here.
+                // Strips inbound Origin so downstream WebSocket does not conflict with gateway CORS,
+                // and dedupes CORS response headers so SockJS HTTP handshakes survive cleanly.
                 .route("notification-websocket-route", r -> r
                         .path("/ws-notify/**", "/ws-notify")
                         .filters(f -> f
                                 .removeRequestHeader("Origin")
-                                .removeRequestHeader("Access-Control-Request-Method")
-                                .removeRequestHeader("Access-Control-Request-Headers")
-                                .removeResponseHeader("Access-Control-Allow-Origin")
-                                .removeResponseHeader("Access-Control-Allow-Credentials")
-                                .removeResponseHeader("Access-Control-Allow-Headers")
-                                .removeResponseHeader("Access-Control-Allow-Methods")
-                                .removeResponseHeader("Access-Control-Expose-Headers")
-                                .removeResponseHeader("Access-Control-Max-Age")
                                 .dedupeResponseHeader("Access-Control-Allow-Origin Access-Control-Allow-Credentials", "RETAIN_FIRST"))
                         .uri(notificationServiceUrl))
 

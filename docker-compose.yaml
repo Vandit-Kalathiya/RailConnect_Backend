@@ -362,8 +362,6 @@ services:
       - railconnect-network
     ports:
       - "9090:9090"
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
     volumes:
       - ./observability/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
       - ./observability/prometheus/alert.rules.yml:/etc/prometheus/alert.rules.yml:ro
@@ -462,23 +460,23 @@ services:
   #     DATA_SOURCE_NAME: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?sslmode=disable
   #   restart: unless-stopped
 
-  # redis-exporter:
-  #   image: oliver006/redis_exporter:latest
-  #   container_name: redis-exporter
-  #   networks:
-  #     - railconnect-network
-  #   environment:
-  #     REDIS_ADDR: redis:6379
-  #     REDIS_PASSWORD: ${REDIS_PASSWORD}
-  #   restart: unless-stopped
+  redis-exporter:
+    image: oliver006/redis_exporter:latest
+    container_name: redis-exporter
+    networks:
+      - railconnect-network
+    environment:
+      REDIS_ADDR: redis:6379
+      REDIS_PASSWORD: ${REDIS_PASSWORD}
+    restart: unless-stopped
 
-  # kafka-exporter:
-  #   image: danielqsj/kafka-exporter:latest
-  #   container_name: kafka-exporter
-  #   networks:
-  #     - railconnect-network
-  #   command: ["--kafka.server=kafka:29092"]
-  #   restart: unless-stopped
+  kafka-exporter:
+    image: danielqsj/kafka-exporter:latest
+    container_name: kafka-exporter
+    networks:
+      - railconnect-network
+    command: ["--kafka.server=kafka:29092"]
+    restart: unless-stopped
 
 volumes:
   # postgres_data:

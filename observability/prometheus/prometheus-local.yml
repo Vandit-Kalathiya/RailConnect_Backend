@@ -1,0 +1,87 @@
+global:
+  scrape_interval: 10s
+  evaluation_interval: 10s
+  external_labels:
+    environment: local-dev
+    platform: railconnect
+
+rule_files:
+  - "alert.rules.yml"
+
+scrape_configs:
+  # Microservices Actuator Prometheus Endpoints (Native Localhost)
+  - job_name: "api-gateway"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4000"]
+        labels:
+          service: "api-gateway"
+
+  - job_name: "user-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4001"]
+        labels:
+          service: "user-service"
+
+  - job_name: "train-catalog-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4002"]
+        labels:
+          service: "train-catalog-service"
+
+  - job_name: "booking-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4003"]
+        labels:
+          service: "booking-service"
+
+  - job_name: "payment-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4004"]
+        labels:
+          service: "payment-service"
+
+  - job_name: "notification-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4005"]
+        labels:
+          service: "notification-service"
+
+  - job_name: "feedback-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4006"]
+        labels:
+          service: "feedback-service"
+
+  - job_name: "insight-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4007"]
+        labels:
+          service: "insight-service"
+
+  - job_name: "simulation-service"
+    metrics_path: "/actuator/prometheus"
+    static_configs:
+      - targets: ["localhost:4008"]
+        labels:
+          service: "simulation-service"
+
+  # Infrastructure Exporters (Native Localhost)
+  - job_name: "redis-exporter"
+    static_configs:
+      - targets: ["localhost:9121"]
+
+  - job_name: "kafka-exporter"
+    static_configs:
+      - targets: ["localhost:9308"]
+
+  - job_name: "postgres-exporter"
+    static_configs:
+      - targets: ["localhost:9187"]

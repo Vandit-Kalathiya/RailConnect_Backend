@@ -11,16 +11,26 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*chat.*\"}[1m]))", "legendFormat": "Chat Req/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*chat.*\"}[2m])) or vector(0)",
+          "legendFormat": "Chat Req/s",
+          "refId": "A"
+        }
       ]
     },
     {
       "id": 2,
-      "title": "Dynamic Pricing Prediction Rate",
+      "title": "Dynamic Pricing & Delay Prediction Rate",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*predict.*\"}[1m]))", "legendFormat": "Predictions/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\", uri=~\".*predict.*|.*pricing.*|.*delay.*\"}[2m])) or vector(0)",
+          "legendFormat": "Predictions/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -29,7 +39,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\", uri=~\".*chat.*\"}[5m])) by (le))", "legendFormat": "P95 Chat Latency", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\", uri=~\".*chat.*\"}[5m])) by (le)) or vector(0)",
+          "legendFormat": "P95 Chat Latency",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -38,7 +53,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "(sum(rate(http_server_requests_seconds_count{service=\"insight-service\", status=\"200\"}[5m])) / sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[5m]))) * 100", "legendFormat": "Success Rate %", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(((sum(rate(http_server_requests_seconds_count{service=\"insight-service\", status=\"200\"}[5m])) or vector(0)) / (sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[5m])) > 0)) * 100) or vector(100)",
+          "legendFormat": "Success Rate %",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -47,7 +67,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\"}[5m])) by (le, uri))", "legendFormat": "P95 {{ uri }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"insight-service\"}[5m])) by (le, uri))",
+          "legendFormat": "P95 {{ uri }}",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -56,7 +81,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[1m])) by (uri)", "legendFormat": "{{ uri }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"insight-service\"}[2m])) by (uri)",
+          "legendFormat": "{{ uri }}",
+          "refId": "A"
+        }
       ]
     }
   ],

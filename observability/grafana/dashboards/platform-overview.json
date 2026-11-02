@@ -13,7 +13,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count[1m]))", "legendFormat": "Total Req/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count[2m])) or vector(0)",
+          "legendFormat": "Total Req/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -22,7 +27,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "(sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) / sum(rate(http_server_requests_seconds_count[5m]))) * 100", "legendFormat": "Error Rate %", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "(((sum(rate(http_server_requests_seconds_count{status=~\"5..\"}[5m])) or vector(0)) / (sum(rate(http_server_requests_seconds_count[5m])) > 0)) * 100) or vector(0)",
+          "legendFormat": "Error Rate %",
+          "refId": "A"
+        }
       ],
       "thresholds": {
         "mode": "absolute",
@@ -38,7 +48,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le))", "legendFormat": "P95 Latency", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le)) or vector(0)",
+          "legendFormat": "P95 Latency",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -47,7 +62,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "sum(up{service=~\".+\"})", "legendFormat": "Healthy Instances", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(up{service=~\".+\"}) or vector(0)",
+          "legendFormat": "Healthy Instances",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -56,7 +76,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count[1m])) by (service)", "legendFormat": "{{ service }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count[2m])) by (service)",
+          "legendFormat": "{{ service }}",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -65,7 +90,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le, service))", "legendFormat": "{{ service }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket[5m])) by (le, service))",
+          "legendFormat": "{{ service }}",
+          "refId": "A"
+        }
       ]
     }
   ],

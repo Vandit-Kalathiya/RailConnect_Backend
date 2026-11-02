@@ -10,8 +10,6 @@ import java.time.Instant;
 
 @Data
 @Builder
-@NoArgsConstructor
-@AllArgsConstructor
 @JsonInclude(JsonInclude.Include.NON_NULL)
 public class ApiResponse<T> {
     private boolean success;
@@ -21,6 +19,18 @@ public class ApiResponse<T> {
     @Builder.Default
     private Instant timestamp = Instant.now();
     private String correlationId;
+
+    public ApiResponse() {
+    }
+
+    public ApiResponse(boolean success, String message, T data, ApiError error, Instant timestamp, String correlationId) {
+        this.success = success;
+        this.message = message;
+        this.data = data;
+        this.error = error;
+        this.timestamp = timestamp != null ? timestamp : Instant.now();
+        this.correlationId = correlationId;
+    }
 
     public static <T> ApiResponse<T> success(T data, String message, String correlationId) {
         return new ApiResponse<>(true, message, data, null, Instant.now(), correlationId);

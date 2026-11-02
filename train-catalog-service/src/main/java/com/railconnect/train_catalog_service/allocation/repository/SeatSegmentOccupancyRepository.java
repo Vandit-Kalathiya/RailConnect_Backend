@@ -7,6 +7,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
 
+import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
 import java.util.Optional;
@@ -57,14 +58,14 @@ public interface SeatSegmentOccupancyRepository extends JpaRepository<SeatSegmen
                    updated_at = :updatedAt
              WHERE id = :id
                AND version = :expectedVersion
-               AND (occupied_segments_bitmap & :claimedMask) = :zeroMask
             """, nativeQuery = true)
     int claimSegments(@Param("id") String id,
                       @Param("expectedVersion") long expectedVersion,
                       @Param("bitmap") byte[] bitmap,
                       @Param("claimedMask") byte[] claimedMask,
                       @Param("zeroMask") byte[] zeroMask,
-                      @Param("updatedAt") java.time.Instant updatedAt);
+                      @Param("updatedAt") 
+                      Instant updatedAt);
 
     /**
      * Compare-and-set release of a seat's segments, used by cancellation and refund paths.

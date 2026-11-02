@@ -11,7 +11,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*initiate.*\"}[1m]))", "legendFormat": "Initiated/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*payments.*|.*initiate.*\"}[2m])) or vector(0)",
+          "legendFormat": "Initiated/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -20,7 +25,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*verify.*\"}[1m]))", "legendFormat": "Verified/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*verify.*\"}[2m])) or vector(0)",
+          "legendFormat": "Verified/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -29,7 +39,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*refund.*\"}[1m]))", "legendFormat": "Refunds/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*refund.*\"}[2m])) or vector(0)",
+          "legendFormat": "Refunds/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -38,7 +53,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"payment-service\", uri=~\".*verify.*\"}[5m])) by (le))", "legendFormat": "P95 Verify", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"payment-service\", uri=~\".*verify.*\"}[5m])) by (le)) or vector(0)",
+          "legendFormat": "P95 Verify",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -47,8 +67,18 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", status=\"200\"}[1m]))", "legendFormat": "Success (200)", "refId": "A" },
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", status=~\"4..|5..\"}[1m]))", "legendFormat": "Failed", "refId": "B" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", status=\"200\"}[2m])) or vector(0)",
+          "legendFormat": "Success (200)",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", status=~\"4..|5..\"}[2m])) or vector(0)",
+          "legendFormat": "Failed",
+          "refId": "B"
+        }
       ]
     },
     {
@@ -57,7 +87,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*webhook.*\"}[1m]))", "legendFormat": "Webhooks/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"payment-service\", uri=~\".*webhook.*\"}[2m])) or vector(0)",
+          "legendFormat": "Webhooks/s",
+          "refId": "A"
+        }
       ]
     }
   ],

@@ -25,8 +25,7 @@ public record SeatAllocationRequest(
     int toSegmentIndexExclusive,
     @NotEmpty(message = "At least one passenger is required")
     @Size(min = 1, max = 6, message = "A single booking supports a maximum of 6 passengers")
-    @Valid
-    List<PassengerAllocationRequest> passengers,
+    List<@Valid PassengerAllocationRequest> passengers,
     @NotNull(message = "Requested class cannot be null")
     String requestedClass,
     String preferredCoach,

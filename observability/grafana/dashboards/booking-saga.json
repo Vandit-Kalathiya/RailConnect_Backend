@@ -11,7 +11,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", uri=\"/api/v1/bookings\"}[1m]))", "legendFormat": "Bookings/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", uri=~\"/api/v1/bookings.*\"}[2m])) or vector(0)",
+          "legendFormat": "Bookings/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -20,7 +25,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", uri=~\".*cancel.*\"}[1m]))", "legendFormat": "Cancellations/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", uri=~\".*cancel.*\"}[2m])) or vector(0)",
+          "legendFormat": "Cancellations/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -29,16 +39,26 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"booking-service\", uri=\"/api/v1/bookings\"}[5m])) by (le))", "legendFormat": "P95 Time to PNR", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"booking-service\", uri=~\"/api/v1/bookings.*\"}[5m])) by (le)) or vector(0)",
+          "legendFormat": "P95 Time to PNR",
+          "refId": "A"
+        }
       ]
     },
     {
       "id": 4,
-      "title": "Seat Hold Expiry / Release Rate",
+      "title": "Seat Allocation / Hold Rate",
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"train-catalog-service\", uri=~\".*hold.*\"}[1m]))", "legendFormat": "Seat Holds/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"train-catalog-service\", uri=~\".*seat-allocations.*|.*hold.*\"}[2m])) or vector(0)",
+          "legendFormat": "Seat Allocations/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -47,7 +67,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\"}[1m])) by (status)", "legendFormat": "HTTP Status {{ status }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\"}[2m])) by (status)",
+          "legendFormat": "HTTP Status {{ status }}",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -56,7 +81,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", status=~\"4..|5..\"}[1m]))", "legendFormat": "Failed Bookings", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"booking-service\", status=~\"4..|5..\"}[2m])) or vector(0)",
+          "legendFormat": "Failed Bookings",
+          "refId": "A"
+        }
       ]
     }
   ],

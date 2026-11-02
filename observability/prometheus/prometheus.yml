@@ -71,11 +71,14 @@ scrape_configs:
         labels:
           service: "insight-service"
 
-  # Infrastructure Exporters
-  - job_name: "postgres-exporter"
+  - job_name: "simulation-service"
+    metrics_path: "/actuator/prometheus"
     static_configs:
-      - targets: ["postgres-exporter:9187"]
+      - targets: ["host.docker.internal:4008"]
+        labels:
+          service: "simulation-service"
 
+  # Infrastructure Exporters
   - job_name: "redis-exporter"
     static_configs:
       - targets: ["redis-exporter:9121"]
@@ -84,10 +87,6 @@ scrape_configs:
     static_configs:
       - targets: ["kafka-exporter:9308"]
 
-  - job_name: "cadvisor"
+  - job_name: "postgres-exporter"
     static_configs:
-      - targets: ["cadvisor:8080"]
-
-  - job_name: "node-exporter"
-    static_configs:
-      - targets: ["node-exporter:9100"]
+      - targets: ["postgres-exporter:9187"]

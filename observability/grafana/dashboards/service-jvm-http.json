@@ -11,8 +11,18 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "jvm_memory_used_bytes{service=\"$service\", area=\"heap\"}", "legendFormat": "Used Heap", "refId": "A" },
-        { "expr": "jvm_memory_max_bytes{service=\"$service\", area=\"heap\"}", "legendFormat": "Max Heap", "refId": "B" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "jvm_memory_used_bytes{service=\"$service\", area=\"heap\"}",
+          "legendFormat": "Used Heap",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "jvm_memory_max_bytes{service=\"$service\", area=\"heap\"}",
+          "legendFormat": "Max Heap",
+          "refId": "B"
+        }
       ]
     },
     {
@@ -21,7 +31,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "rate(jvm_gc_pause_seconds_sum{service=\"$service\"}[1m])", "legendFormat": "GC Pause Time/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "rate(jvm_gc_pause_seconds_sum{service=\"$service\"}[2m]) or vector(0)",
+          "legendFormat": "GC Pause Time/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -30,7 +45,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
       "targets": [
-        { "expr": "sum(rate(http_server_requests_seconds_count{service=\"$service\"}[1m])) by (status)", "legendFormat": "Status {{ status }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(http_server_requests_seconds_count{service=\"$service\"}[2m])) by (status)",
+          "legendFormat": "Status {{ status }}",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -39,9 +59,24 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
       "targets": [
-        { "expr": "histogram_quantile(0.50, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P50 {{ uri }}", "refId": "A" },
-        { "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P95 {{ uri }}", "refId": "B" },
-        { "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))", "legendFormat": "P99 {{ uri }}", "refId": "C" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.50, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))",
+          "legendFormat": "P50 {{ uri }}",
+          "refId": "A"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.95, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))",
+          "legendFormat": "P95 {{ uri }}",
+          "refId": "B"
+        },
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "histogram_quantile(0.99, sum(rate(http_server_requests_seconds_bucket{service=\"$service\"}[5m])) by (le, uri))",
+          "legendFormat": "P99 {{ uri }}",
+          "refId": "C"
+        }
       ]
     }
   ],
@@ -51,13 +86,18 @@
   "templating": {
     "list": [
       {
-        "current": { "selected": true, "text": "booking-service", "value": "booking-service" },
+        "current": { "selected": true, "text": "api-gateway", "value": "api-gateway" },
+        "datasource": { "type": "prometheus", "uid": "prometheus" },
+        "definition": "label_values(up{service=~\".+\"}, service)",
         "hide": 0,
         "includeAll": false,
         "label": "Service",
         "name": "service",
         "options": [],
-        "query": "label_values(up{service=~\".+\"}, service)",
+        "query": {
+          "query": "label_values(up{service=~\".+\"}, service)",
+          "refId": "StandardVariableQuery"
+        },
         "refresh": 1,
         "type": "query"
       }

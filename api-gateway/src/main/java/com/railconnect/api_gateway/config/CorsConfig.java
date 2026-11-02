@@ -40,13 +40,6 @@ public class CorsConfig {
         UrlBasedCorsConfigurationSource source = new UrlBasedCorsConfigurationSource();
         source.registerCorsConfiguration("/**", corsConfig);
 
-        // WebSocket upgrade handshakes are exempt from CORS: the browser does not evaluate
-        // Access-Control-* headers on a 101 Switching Protocols response, and echoing
-        // Allow-Credentials onto an upgrade is invalid. Registering a null configuration for
-        // the WebSocket paths disables the filter there so the handshake response stays clean.
-        source.registerCorsConfiguration("/ws-notify/**", null);
-        source.registerCorsConfiguration("/ws/simulation/**", null);
-
         return new CorsWebFilter(source);
     }
 }

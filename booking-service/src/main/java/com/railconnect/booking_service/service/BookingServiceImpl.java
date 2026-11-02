@@ -186,6 +186,7 @@ public class BookingServiceImpl implements BookingService {
             passengerRepository.save(p);
         }
 
+        boolean alreadyConfirmed = "CONFIRMED".equalsIgnoreCase(booking.getStatus());
         Booking saved = bookingRepository.save(booking);
 
         auditLogRepository.save(new BookingAuditLog(
@@ -196,7 +197,11 @@ public class BookingServiceImpl implements BookingService {
         ));
 
         BookingDto dto = mapToDto(saved);
-        eventPublisher.publishBookingConfirmed(pnr, dto);
+        if (!alreadyConfirmed) {
+            eventPublisher.publishBookingConfirmed(pnr, dto);
+        } else {
+            log.info(">> [BOOKING] Booking PNR '{}' was already CONFIRMED. Suppressing duplicate BookingConfirmed event.", pnr);
+        }
         return dto;
     }
 

@@ -191,13 +191,16 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
         response.getHeaders().setContentType(MediaType.APPLICATION_JSON);
 
         String correlationId = exchange.getRequest().getHeaders().getFirst(SecurityConstants.CORRELATION_ID_HEADER);
-        ApiResponse<Void> apiResponse = ApiResponse.error("UNAUTHORIZED", message, correlationId);
-
         byte[] bytes;
         try {
+            ApiResponse<Void> apiResponse = ApiResponse.error("UNAUTHORIZED", message, correlationId);
             bytes = objectMapper.writeValueAsBytes(apiResponse);
-        } catch (JsonProcessingException e) {
-            bytes = ("{\"success\":false,\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"" + message + "\"}}").getBytes(StandardCharsets.UTF_8);
+        } catch (Throwable t) {
+            String safeCorrelationId = correlationId != null ? correlationId : "";
+            bytes = String.format(
+                    "{\"success\":false,\"message\":\"%s\",\"error\":{\"code\":\"UNAUTHORIZED\",\"message\":\"%s\"},\"correlationId\":\"%s\"}",
+                    message, message, safeCorrelationId
+            ).getBytes(StandardCharsets.UTF_8);
         }
 
         DataBuffer buffer = response.bufferFactory().wrap(bytes);

@@ -5,8 +5,12 @@ datasources:
     type: prometheus
     access: proxy
     url: http://prometheus:9090
+    uid: prometheus
     isDefault: true
     editable: false
+    jsonData:
+      timeInterval: 10s
+      httpMethod: POST
 
   - name: Zipkin
     type: zipkin

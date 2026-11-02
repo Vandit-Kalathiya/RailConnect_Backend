@@ -11,7 +11,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
       "targets": [
-        { "expr": "sum(rate(kafka_topic_partition_current_offset[1m]))", "legendFormat": "Produced msg/s", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(kafka_topic_partition_current_offset[2m])) or vector(0)",
+          "legendFormat": "Produced msg/s",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -20,7 +25,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
       "targets": [
-        { "expr": "count(count(kafka_consumergroup_lag) by (consumergroup))", "legendFormat": "Consumer Groups", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "count(count(kafka_consumergroup_lag) by (consumergroup)) or vector(0)",
+          "legendFormat": "Consumer Groups",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -29,7 +39,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 12, "y": 0 },
       "targets": [
-        { "expr": "sum(kafka_topic_partition_current_offset{topic=~\".*\\\\.dlq\"})", "legendFormat": "DLQ Depth", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(kafka_topic_partition_current_offset{topic=~\".*\\\\.dlq\"}) or vector(0)",
+          "legendFormat": "DLQ Depth",
+          "refId": "A"
+        }
       ],
       "thresholds": {
         "mode": "absolute",
@@ -45,7 +60,12 @@
       "type": "stat",
       "gridPos": { "h": 6, "w": 6, "x": 18, "y": 0 },
       "targets": [
-        { "expr": "max(kafka_consumergroup_lag)", "legendFormat": "Max Lag", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "max(kafka_consumergroup_lag) or vector(0)",
+          "legendFormat": "Max Lag",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -54,7 +74,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
       "targets": [
-        { "expr": "sum(kafka_consumergroup_lag) by (consumergroup, topic)", "legendFormat": "{{ consumergroup }} - {{ topic }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(kafka_consumergroup_lag) by (consumergroup, topic)",
+          "legendFormat": "{{ consumergroup }} - {{ topic }}",
+          "refId": "A"
+        }
       ]
     },
     {
@@ -63,7 +88,12 @@
       "type": "timeseries",
       "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
       "targets": [
-        { "expr": "sum(rate(kafka_topic_partition_current_offset[1m])) by (topic)", "legendFormat": "{{ topic }}", "refId": "A" }
+        {
+          "datasource": { "type": "prometheus", "uid": "prometheus" },
+          "expr": "sum(rate(kafka_topic_partition_current_offset[2m])) by (topic)",
+          "legendFormat": "{{ topic }}",
+          "refId": "A"
+        }
       ]
     }
   ],

@@ -57,6 +57,16 @@ public class NotificationServiceImpl implements NotificationService {
         String renderedContent = templateEngine.render(request.getTemplateName(), request.getTemplateParams());
         String subject = request.getSubject() != null ? request.getSubject() : "RailConnect Alert - " + request.getTemplateName();
 
+        // Deduplication: suppress duplicate notifications for the same user and subject
+        if (request.getUserId() != null && !request.getUserId().isBlank()) {
+            java.util.Optional<Notification> existingOpt = notificationRepository.findFirstByUserIdAndSubjectOrderByCreatedAtDesc(request.getUserId(), subject);
+            if (existingOpt.isPresent()) {
+                log.info(">> [NOTIFICATION DEDUPE] Suppressing duplicate notification for user='{}', subject='{}' (existing id='{}')",
+                        request.getUserId(), subject, existingOpt.get().getId());
+                return mapToDto(existingOpt.get());
+            }
+        }
+
         // Dispatch via physical channel if EMAIL
         if ("EMAIL".equalsIgnoreCase(request.getChannel()) && request.getRecipient() != null) {
             try {

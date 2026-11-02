@@ -18,6 +18,10 @@ public interface NotificationRepository extends JpaRepository<Notification, Stri
 
     long countByUserIdAndIsReadFalse(String userId);
 
+    java.util.Optional<Notification> findFirstByUserIdAndSubjectOrderByCreatedAtDesc(String userId, String subject);
+
+    boolean existsByUserIdAndSubject(String userId, String subject);
+
     /**
      * Gap-recovery query for the real-time client: everything created after the client's last
      * known timestamp, oldest first so the client can replay in order.
