@@ -78,7 +78,7 @@ class InsightServiceTest {
         aiOutputValidator = new AiOutputValidator(Validation.buildDefaultValidatorFactory().getValidator());
         aiProperties = new AiProperties();
 
-        conciergeService = new AiConciergeServiceImpl(conversationRepository, messageRepository, railwayTools, aiChatService, aiProperties);
+        conciergeService = new AiConciergeServiceImpl(conversationRepository, messageRepository, railwayTools, aiChatService, aiProperties, new com.railconnect.insight_service.ai.tools.ToolCallerContext());
         pricingService = new PricingPredictionServiceImpl(aiChatService, aiOutputValidator, aiProperties, insightEventPublisher, catalogServiceClient);
         delayService = new DelayPredictionServiceImpl(insightEventPublisher, aiChatService, aiOutputValidator, aiProperties, operationalSignalService, influxTelemetryQueryService);
         recommendationService = new RecommendationServiceImpl(recommendationRepository, insightEventPublisher, aiChatService, aiOutputValidator, aiProperties, catalogServiceClient);

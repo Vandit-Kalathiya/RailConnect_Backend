@@ -84,8 +84,12 @@ public class BookingController {
     @GetMapping("/pnr/{pnr}")
     public ResponseEntity<ApiResponse<PnrStatusResponse>> getPnrStatus(
             @PathVariable String pnr,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userIdHeader,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
-        PnrStatusResponse pnrStatus = bookingService.getPnrStatus(pnr);
+        // No fallback identity: an anonymous request must not be attributed to a shared user,
+        // otherwise the ownership check below could be satisfied by defaulting to it.
+        String requesterUserId = resolveUserId(userIdHeader, null);
+        PnrStatusResponse pnrStatus = bookingService.getPnrStatus(pnr, requesterUserId);
         return ResponseEntity.ok(ApiResponse.success(pnrStatus, "PNR status retrieved successfully", correlationId));
     }
 

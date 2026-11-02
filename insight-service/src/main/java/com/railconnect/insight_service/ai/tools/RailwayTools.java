@@ -17,13 +17,16 @@ public class RailwayTools {
     private final CatalogServiceClient catalogServiceClient;
     private final BookingServiceClient bookingServiceClient;
     private final ToolInvocationTracker toolInvocationTracker;
+    private final ToolCallerContext toolCallerContext;
 
     public RailwayTools(CatalogServiceClient catalogServiceClient,
                          BookingServiceClient bookingServiceClient,
-                         ToolInvocationTracker toolInvocationTracker) {
+                         ToolInvocationTracker toolInvocationTracker,
+                         ToolCallerContext toolCallerContext) {
         this.catalogServiceClient = catalogServiceClient;
         this.bookingServiceClient = bookingServiceClient;
         this.toolInvocationTracker = toolInvocationTracker;
+        this.toolCallerContext = toolCallerContext;
     }
 
     @Tool(description = "Search real train schedules between an origin and destination station code for a given travel date (yyyy-MM-dd)")
@@ -51,11 +54,18 @@ public class RailwayTools {
     @Tool(description = "Look up the live PNR status and booking details for a 10-digit PNR number")
     public String checkPnrStatus(String pnr) {
         toolInvocationTracker.record("checkPnrStatus");
-        return bookingServiceClient.getPnrStatus(pnr)
+        // A PNR must never be sufficient on its own to reveal private booking data. The lookup is
+        // attributed to the authenticated caller, and anonymous turns are refused outright rather
+        // than falling through to an unauthenticated booking-service read.
+        String caller = toolCallerContext.getCaller();
+        if (caller == null || caller.isBlank()) {
+            return "PNR details are only available for a signed-in passenger. Please sign in and try again.";
+        }
+        return bookingServiceClient.getPnrStatus(pnr, caller)
                 .map(p -> "PNR %s: %s (%s) %s -> %s on %s, class %s, status=%s, fare=%s".formatted(
                         p.pnr(), p.trainNumber(), p.trainName(), p.originStationCode(), p.destinationStationCode(),
                         p.travelDate(), p.travelClass(), p.bookingStatus(), p.totalFare()))
-                .orElse("No booking was found for that PNR, or the booking service is currently unavailable.");
+                .orElse("No booking was found for that PNR, or it does not belong to you.");
     }
 
     @Tool(description = "Get real station details (name, city, zone) for a station code")

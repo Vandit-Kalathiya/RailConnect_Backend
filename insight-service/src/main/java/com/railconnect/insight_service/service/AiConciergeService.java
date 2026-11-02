@@ -13,5 +13,11 @@ public interface AiConciergeService {
 
     List<ChatConversation> getUserConversations(String userId);
 
-    List<ChatMessage> getConversationMessages(String conversationId);
+    /**
+     * Returns the messages of {@code conversationId} only when it belongs to {@code userId}.
+     * Throws {@link com.railconnect.common.exception.ResourceNotFoundException} when the
+     * conversation does not exist or is owned by someone else, so callers cannot probe for
+     * the existence of another user's conversation.
+     */
+    List<ChatMessage> getConversationMessages(String conversationId, String userId);
 }

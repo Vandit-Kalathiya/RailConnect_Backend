@@ -14,6 +14,7 @@ import com.railconnect.booking_service.repository.BookingPassengerRepository;
 import com.railconnect.booking_service.repository.BookingRepository;
 import com.railconnect.booking_service.repository.CancellationRepository;
 import com.railconnect.common.exception.BusinessRuleException;
+import com.railconnect.common.exception.ForbiddenException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -181,11 +182,28 @@ class BookingServiceTest {
         when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
         when(passengerRepository.findByBookingId("booking-1")).thenReturn(Collections.emptyList());
 
-        PnrStatusResponse status = bookingService.getPnrStatus("2849102847");
+        PnrStatusResponse status = bookingService.getPnrStatus("2849102847", "user-1");
 
         assertNotNull(status);
         assertEquals("2849102847", status.getPnr());
         assertEquals("12951", status.getTrainNumber());
+    }
+
+    @Test
+    void testGetPnrStatusIsDeniedForAnotherUser() {
+        when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
+
+        // Knowing the PNR must not be enough to read someone else's booking.
+        assertThrows(ForbiddenException.class,
+                () -> bookingService.getPnrStatus("2849102847", "different-user"));
+    }
+
+    @Test
+    void testGetPnrStatusIsDeniedForAnonymousCaller() {
+        when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
+
+        assertThrows(ForbiddenException.class,
+                () -> bookingService.getPnrStatus("2849102847", null));
     }
 
     @Test
@@ -221,5 +239,22 @@ class BookingServiceTest {
         assertTrue(p1.getAllocatedSeat().contains("B2-21"));
         assertEquals("CONFIRMED", p1.getStatus());
         verify(eventPublisher, times(1)).publishBookingConfirmed(eq("2849102847"), any());
+    }
+
+    @Test
+    void testConfirmBookingStillSuppressesEventForAnAlreadyConfirmedBooking() {
+        // The duplicate-suppression guard must still work: on a genuine repeat confirmation the
+        // event must NOT be published twice. This is the counterpart to
+        // testConfirmBookingAllocatesSeatsWhenNotProvided, so that neither "always publish" nor
+        // "never publish" can pass the suite.
+        sampleBooking.setStatus("CONFIRMED");
+        BookingPassenger p1 = new BookingPassenger("p-1", sampleBooking, "John Doe", 30, "MALE", "LOWER", null, "CONFIRMED");
+        when(bookingRepository.findByPnr("2849102847")).thenReturn(Optional.of(sampleBooking));
+        when(passengerRepository.findByBookingId("booking-1")).thenReturn(Collections.singletonList(p1));
+        when(bookingRepository.save(any(Booking.class))).thenReturn(sampleBooking);
+
+        bookingService.confirmBooking("2849102847", "HOLD-XYZ", null, "CONFIRMED");
+
+        verify(eventPublisher, never()).publishBookingConfirmed(any(), any());
     }
 }

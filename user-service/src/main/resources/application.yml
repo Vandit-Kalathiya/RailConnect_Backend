@@ -73,7 +73,9 @@ railconnect:
   mfa:
     issuer: ${MFA_ISSUER:RailConnect}
   security:
-    mfa-encryption-key: ${MFA_ENCRYPTION_KEY:railconnect-mfa-aes-gcm-master-key-encryption-2026}
+    # Must be supplied by the environment. A hardcoded fallback here would mean MFA secrets
+    # were encrypted with a publicly known key whenever the variable was unset.
+    mfa-encryption-key: ${MFA_ENCRYPTION_KEY}
   bootstrap:
     initial-admin-email: ${INITIAL_ADMIN_EMAIL}
     initial-admin-password: ${INITIAL_ADMIN_PASSWORD}

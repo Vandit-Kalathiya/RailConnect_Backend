@@ -93,8 +93,10 @@ public class InsightController {
     @GetMapping("/conversations/{conversationId}/messages")
     public ResponseEntity<ApiResponse<List<ChatMessage>>> getConversationMessages(
             @PathVariable String conversationId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
-        List<ChatMessage> messages = conciergeService.getConversationMessages(conversationId);
+        String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
+        List<ChatMessage> messages = conciergeService.getConversationMessages(conversationId, effectiveUserId);
         return ResponseEntity.ok(ApiResponse.success(messages, "Conversation messages retrieved successfully", correlationId));
     }
 

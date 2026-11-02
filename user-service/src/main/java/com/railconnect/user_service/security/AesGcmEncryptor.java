@@ -34,7 +34,11 @@ public class AesGcmEncryptor {
     private SecretKey deriveKey(String rawKey) {
         try {
             if (rawKey == null || rawKey.isBlank()) {
-                rawKey = "railconnect-mfa-default-encryption-key-internal-2026";
+                // Fail closed rather than silently deriving from a known constant: a missing key
+                // would otherwise encrypt every MFA secret with a value published in the source.
+                throw new IllegalStateException(
+                        "MFA_ENCRYPTION_KEY (railconnect.security.mfa-encryption-key) must be set. "
+                                + "Refusing to derive an MFA encryption key from a built-in default.");
             }
             MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
             byte[] keyBytes = sha256.digest(rawKey.getBytes(StandardCharsets.UTF_8));

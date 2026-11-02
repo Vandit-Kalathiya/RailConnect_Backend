@@ -25,6 +25,7 @@ import java.util.Collections;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -89,13 +90,31 @@ class BookingControllerTest {
                                 LocalDate.now().plusDays(5), "3A", "GENERAL", BigDecimal.valueOf(1850.00),
                                 "CONFIRMED", Collections.emptyList(), Instant.now());
 
-                when(bookingService.getPnrStatus("2849102847")).thenReturn(response);
+                when(bookingService.getPnrStatus("2849102847", "user-1")).thenReturn(response);
 
-                mockMvc.perform(get("/api/v1/bookings/pnr/2849102847"))
+                mockMvc.perform(get("/api/v1/bookings/pnr/2849102847")
+                                .header(SecurityConstants.USER_ID_HEADER, "user-1"))
                                 .andExpect(status().isOk())
                                 .andExpect(jsonPath("$.success").value(true))
                                 .andExpect(jsonPath("$.data.pnr").value("2849102847"))
                                 .andExpect(jsonPath("$.data.bookingStatus").value("CONFIRMED"));
+        }
+
+        @Test
+        void testGetPnrStatusForwardsCallerIdentityToService() throws Exception {
+                PnrStatusResponse response = new PnrStatusResponse(
+                                "2849102847", "12951", "Rajdhani Express", "NDLS", "MMCT",
+                                LocalDate.now().plusDays(5), "3A", "GENERAL", BigDecimal.valueOf(1850.00),
+                                "CONFIRMED", Collections.emptyList(), Instant.now());
+
+                when(bookingService.getPnrStatus("2849102847", "user-1")).thenReturn(response);
+
+                mockMvc.perform(get("/api/v1/bookings/pnr/2849102847")
+                                .header(SecurityConstants.USER_ID_HEADER, "user-1"))
+                                .andExpect(status().isOk());
+
+                // The controller must attribute the read to the caller, never to a shared default.
+                verify(bookingService).getPnrStatus("2849102847", "user-1");
         }
 
         @Test

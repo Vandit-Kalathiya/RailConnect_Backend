@@ -55,8 +55,10 @@ spring:
 
   ai:
     # --- OpenAI (ChatModel + EmbeddingModel) ---
+    # No placeholder default: an unset key must fail visibly as "not configured" rather than
+    # being sent to the provider as a literal string that looks like a credential.
     openai:
-      api-key: ${OPENAI_API_KEY:sk-not-configured}
+      api-key: ${OPENAI_API_KEY:}
       chat:
         options:
           model: ${OPENAI_MODEL:gpt-4o-mini}
@@ -67,7 +69,7 @@ spring:
     # --- Google Gemini (ChatModel + EmbeddingModel) ---
     google:
       genai:
-        api-key: ${GEMINI_API_KEY:${GOOGLE_AI_GEMINI_API_KEY:gemini-not-configured}}
+        api-key: ${GEMINI_API_KEY:${GOOGLE_AI_GEMINI_API_KEY:}}
         chat:
           options:
             model: ${GEMINI_MODEL:gemini-3.5-flash}

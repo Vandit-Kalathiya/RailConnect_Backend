@@ -14,7 +14,14 @@ public interface BookingService {
     BookingDto createBooking(String userId, CreateBookingRequest request);
     BookingDto confirmBooking(String pnr, String holdReference, List<String> allocatedSeats, String status);
     CancellationDto cancelBooking(String pnr, String userId, CancelBookingRequest request);
-    PnrStatusResponse getPnrStatus(String pnr);
+    /**
+     * Returns PNR details attributed to {@code requesterUserId}.
+     * <p>
+     * The PNR alone must never authorize access to private booking data, so the booking owner is
+     * verified against the requester. A {@link com.railconnect.common.exception.ForbiddenException}
+     * is thrown when they differ.
+     */
+    PnrStatusResponse getPnrStatus(String pnr, String requesterUserId);
     Page<BookingDto> getUserBookings(String userId, Pageable pageable);
     BookingDto getBookingById(String id);
 }

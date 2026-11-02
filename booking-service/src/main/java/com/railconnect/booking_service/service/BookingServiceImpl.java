@@ -16,6 +16,7 @@ import com.railconnect.booking_service.repository.BookingPassengerRepository;
 import com.railconnect.booking_service.repository.BookingRepository;
 import com.railconnect.booking_service.repository.CancellationRepository;
 import com.railconnect.common.exception.BusinessRuleException;
+import com.railconnect.common.exception.ForbiddenException;
 import com.railconnect.common.exception.ResourceNotFoundException;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.data.domain.Page;
@@ -168,6 +169,11 @@ public class BookingServiceImpl implements BookingService {
         Booking booking = bookingRepository.findByPnr(pnr)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
 
+        // Capture the prior status BEFORE mutating it. Reading it back after setStatus() would
+        // always yield the new value and make the duplicate-suppression check below always true,
+        // which would swallow the first, legitimate BookingConfirmed event.
+        boolean alreadyConfirmed = "CONFIRMED".equalsIgnoreCase(booking.getStatus());
+
         String targetStatus = status != null ? status : "CONFIRMED";
         booking.setStatus(targetStatus);
         if (holdReference != null && !holdReference.isBlank()) {
@@ -187,7 +193,7 @@ public class BookingServiceImpl implements BookingService {
             passengerRepository.save(p);
         }
 
-        boolean alreadyConfirmed = "CONFIRMED".equalsIgnoreCase(booking.getStatus());
+        boolean duplicateConfirmation = alreadyConfirmed;
         Booking saved = bookingRepository.save(booking);
 
         auditLogRepository.save(new BookingAuditLog(
@@ -198,7 +204,7 @@ public class BookingServiceImpl implements BookingService {
         ));
 
         BookingDto dto = mapToDto(saved);
-        if (!alreadyConfirmed) {
+        if (!duplicateConfirmation) {
             eventPublisher.publishBookingConfirmed(pnr, dto);
         } else {
             log.info(">> [BOOKING] Booking PNR '{}' was already CONFIRMED. Suppressing duplicate BookingConfirmed event.", pnr);
@@ -273,9 +279,16 @@ public class BookingServiceImpl implements BookingService {
 
     @Override
     @Transactional(readOnly = true)
-    public PnrStatusResponse getPnrStatus(String pnr) {
+    public PnrStatusResponse getPnrStatus(String pnr, String requesterUserId) {
         Booking booking = bookingRepository.findByPnr(pnr)
                 .orElseThrow(() -> new ResourceNotFoundException("Booking", "pnr", pnr));
+
+        // A PNR is not authorization. Without this check any caller could read any passenger's
+        // booking details by guessing a 10-digit number.
+        if (requesterUserId == null || requesterUserId.isBlank()
+                || !requesterUserId.equals(booking.getUserId())) {
+            throw new ForbiddenException("This booking does not belong to the requesting user");
+        }
 
         List<BookingPassenger> passengers = passengerRepository.findByBookingId(booking.getId());
         List<BookingPassengerDto> passengerDtos = passengers.stream()

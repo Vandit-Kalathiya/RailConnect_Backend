@@ -1,5 +1,6 @@
 package com.railconnect.insight_service.ai.tools;
 
+import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.insight_service.ai.config.AiProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -36,10 +37,24 @@ public class BookingServiceClient {
     }
 
     public Optional<PnrStatus> getPnrStatus(String pnr) {
+        return getPnrStatus(pnr, null);
+    }
+
+    /**
+     * Looks up a PNR on behalf of {@code callerUserId}.
+     * <p>
+     * The caller identity is forwarded as {@code X-User-Id} so booking-service can enforce
+     * ownership. Booking-service is only reachable through the API gateway in normal operation,
+     * so this preserves the platform's trusted-header contract rather than inventing a second
+     * authorization mechanism.
+     */
+    public Optional<PnrStatus> getPnrStatus(String pnr, String callerUserId) {
         try {
-            RemoteEnvelope<PnrStatus> envelope = restClient.get()
-                    .uri("/api/v1/bookings/pnr/{pnr}", pnr)
-                    .retrieve()
+            var spec = restClient.get().uri("/api/v1/bookings/pnr/{pnr}", pnr);
+            if (callerUserId != null && !callerUserId.isBlank()) {
+                spec = spec.header(SecurityConstants.USER_ID_HEADER, callerUserId);
+            }
+            RemoteEnvelope<PnrStatus> envelope = spec.retrieve()
                     .body(new ParameterizedTypeReference<RemoteEnvelope<PnrStatus>>() {
                     });
             return envelope != null && envelope.success() ? Optional.ofNullable(envelope.data()) : Optional.empty();

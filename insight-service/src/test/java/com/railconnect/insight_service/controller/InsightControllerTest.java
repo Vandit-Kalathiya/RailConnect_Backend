@@ -31,6 +31,7 @@ import java.util.Map;
 
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
@@ -197,14 +198,37 @@ class InsightControllerTest {
                 new com.railconnect.insight_service.entity.ChatConversation("conv-1", "user-1", "Train Schedule Inquiry");
         com.railconnect.insight_service.entity.ChatMessage msg =
                 new com.railconnect.insight_service.entity.ChatMessage("msg-1", conv, "USER", "When does 12951 arrive?", null);
-        when(conciergeService.getConversationMessages("conv-1")).thenReturn(List.of(msg));
+        when(conciergeService.getConversationMessages("conv-1", "user-1")).thenReturn(List.of(msg));
 
-        mockMvc.perform(get("/api/v1/ai/conversations/conv-1/messages"))
+        mockMvc.perform(get("/api/v1/ai/conversations/conv-1/messages")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].id").value("msg-1"))
                 .andExpect(jsonPath("$.data[0].conversationId").value("conv-1"))
                 .andExpect(jsonPath("$.data[0].content").value("When does 12951 arrive?"))
                 .andExpect(jsonPath("$.data[0].conversation").doesNotExist());
+    }
+
+    @Test
+    void testGetConversationMessagesPassesAuthenticatedUserToService() throws Exception {
+        when(conciergeService.getConversationMessages("conv-1", "user-1")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/ai/conversations/conv-1/messages")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1"))
+                .andExpect(status().isOk());
+
+        // The controller must forward the caller's identity so the service can enforce ownership.
+        verify(conciergeService).getConversationMessages("conv-1", "user-1");
+    }
+
+    @Test
+    void testGetConversationMessagesFallsBackToGuestIdentityWhenHeaderAbsent() throws Exception {
+        when(conciergeService.getConversationMessages("conv-1", "guest-user")).thenReturn(List.of());
+
+        mockMvc.perform(get("/api/v1/ai/conversations/conv-1/messages"))
+                .andExpect(status().isOk());
+
+        verify(conciergeService).getConversationMessages("conv-1", "guest-user");
     }
 }

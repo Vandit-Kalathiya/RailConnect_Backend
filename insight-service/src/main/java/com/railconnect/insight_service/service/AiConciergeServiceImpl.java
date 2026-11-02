@@ -1,9 +1,11 @@
 package com.railconnect.insight_service.service;
 
+import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.insight_service.ai.AiChatService;
 import com.railconnect.insight_service.ai.AiUnavailableException;
 import com.railconnect.insight_service.ai.config.AiProperties;
 import com.railconnect.insight_service.ai.tools.RailwayTools;
+import com.railconnect.insight_service.ai.tools.ToolCallerContext;
 import com.railconnect.insight_service.dto.ChatRequest;
 import com.railconnect.insight_service.dto.ChatResponse;
 import com.railconnect.insight_service.entity.ChatConversation;
@@ -29,17 +31,20 @@ public class AiConciergeServiceImpl implements AiConciergeService {
     private final RailwayTools railwayTools;
     private final AiChatService aiChatService;
     private final AiProperties aiProperties;
+    private final ToolCallerContext toolCallerContext;
 
     public AiConciergeServiceImpl(ChatConversationRepository conversationRepository,
                                   ChatMessageRepository messageRepository,
                                   RailwayTools railwayTools,
                                   AiChatService aiChatService,
-                                  AiProperties aiProperties) {
+                                  AiProperties aiProperties,
+                                  ToolCallerContext toolCallerContext) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.railwayTools = railwayTools;
         this.aiChatService = aiChatService;
         this.aiProperties = aiProperties;
+        this.toolCallerContext = toolCallerContext;
     }
 
     @Override
@@ -66,8 +71,17 @@ public class AiConciergeServiceImpl implements AiConciergeService {
             toolsExecuted = List.of();
         } else {
             try {
-                assistantReply = aiChatService.chat(conversation.getId(), request.getMessage(), railwayTools);
-                toolsExecuted = railwayTools.drainInvokedTools();
+                // Bind the authenticated caller for the duration of the tool-calling turn so
+                // singleton @Tool beans can enforce ownership. An anonymous turn is bound as
+                // null, which the PNR tool refuses outright.
+                boolean authenticated = !"guest-user".equals(effectiveUserId);
+                toolCallerContext.setCaller(authenticated ? effectiveUserId : null);
+                try {
+                    assistantReply = aiChatService.chat(conversation.getId(), request.getMessage(), railwayTools);
+                    toolsExecuted = railwayTools.drainInvokedTools();
+                } finally {
+                    toolCallerContext.clear();
+                }
             } catch (AiUnavailableException ex) {
                 log.warn("AI Concierge unavailable: {}", ex.getMessage());
                 assistantReply = "The AI Concierge is temporarily unavailable. Please try again shortly, or use the "
@@ -105,7 +119,12 @@ public class AiConciergeServiceImpl implements AiConciergeService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<ChatMessage> getConversationMessages(String conversationId) {
+    public List<ChatMessage> getConversationMessages(String conversationId, String userId) {
+        // Ownership is enforced here, not only at the controller, so no future caller can
+        // read another user's conversation by supplying a guessed id.
+        conversationRepository.findByIdAndUserId(conversationId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Conversation not found: " + conversationId));
         return messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
     }
 

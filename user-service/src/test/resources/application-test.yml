@@ -39,9 +39,11 @@ railconnect:
   mfa:
     issuer: RailConnect
   security:
-    mfa-encryption-key: test-encryption-key-for-mfa-test-environment
+    # Test-only values. These must never resemble real credentials: use the TEST_ONLY_
+    # prefix so a leaked test file is self-evidently not production material.
+    mfa-encryption-key: TEST_ONLY_mfa_encryption_key_not_a_real_secret
   bootstrap:
-    initial-admin-email: admin@railconnect.com
-    initial-admin-password: Admin@RailConnect2026!
+    initial-admin-email: admin@railconnect.test
+    initial-admin-password: TEST_ONLY_admin_password_not_a_real_credential
     initial-admin-name: System Super Administrator
-    master-key: railconnect-super-secret-bootstrap-key-2026
+    master-key: TEST_ONLY_bootstrap_master_key_not_a_real_secret
