@@ -26,7 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 
 class AuthenticationFilterTest {
 
-    private static final String SECRET = "UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=";
+    /** Test-only key. Structurally valid base64 (>=64 bytes for HS512) but intentionally fake. */
+    private static final String SECRET = "UkFJTENPTk5FQ1RfVEVTVF9PTkxZX0dBVEVXQVlfRklMVEVSX0RPX05PVF9VU0VfSU5fUFJPRFVDVElPTl9fX19fX19fX19fX19fX19fX19f";
 
     private JwtUtils jwtUtils;
     private AuthenticationFilter authenticationFilter;

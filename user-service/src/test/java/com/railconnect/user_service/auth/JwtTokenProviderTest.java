@@ -18,8 +18,9 @@ class JwtTokenProviderTest {
     @BeforeEach
     void setUp() {
         secretProvider = new JwtSecretProvider();
+        // Test-only key: structurally valid base64 (>=64 bytes for HS512) but intentionally fake.
         ReflectionTestUtils.setField(secretProvider, "primarySecretConfig",
-                "UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=");
+                "UkFJTENPTk5FQ1RfVEVTVF9PTkxZX1VTRVJfU0VSVklDRV9QUk9WSURFUl9ET19OT1RfVVNFX0lOX1BST0RVQ1RJT05fX19fX19fX19fX19fX19fX19fXw==");
         ReflectionTestUtils.setField(secretProvider, "currentSecretVersion", "v1");
         secretProvider.init();
 

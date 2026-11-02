@@ -31,7 +31,8 @@ eureka:
 
 railconnect:
   jwt:
-    secret: UkFJTF9DT05ORUNUX1NFQ1VSRV9IUzUxMl9TSEFSRURfU0lHTklOR19LRVlfRk9SX0FVVEhFTlRJQ0FUSU9OX0FORF9BVVRIT1JJWkFUSU9OXzIwMjY=
+    # Test-only key: structurally valid base64 (>=64 bytes for HS512) but intentionally fake.
+    secret: UkFJTENPTk5FQ1RfVEVTVF9PTkxZX1VTRVJfU0VSVklDRV9URVNUWU1MX0RPX05PVF9VU0VfSU5fUFJPRFVDVElPTl9fX19fX19fX19fX19fX19fX19f
     access-token-ttl-ms: 900000
     secret-version: v1
     issuer: test-issuer
