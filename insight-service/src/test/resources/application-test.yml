@@ -16,6 +16,11 @@ spring:
     listener:
       auto-startup: false
   ai:
+    google:
+      genai:
+        api-key: test-dummy-gemini-key
+    openai:
+      api-key: test-dummy-openai-key
     vectorstore:
       qdrant:
         initialize-schema: false
