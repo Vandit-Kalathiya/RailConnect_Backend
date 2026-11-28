@@ -16,6 +16,12 @@ Guidance for AI coding agents (and humans) working in the RailConnect **backend*
 - **Limits:** aim to finish within ~40 steps; past ~60 steps, stop and summarize progress and blockers. List unrelated improvements at the end instead of doing them.
 - **Verification:** run build/tests once after the change is complete, plus once per distinct failure you are fixing. Not after every small edit.
 - **Final response:** brief. What changed, which files, how it was verified, what is left open.
+- **Commit message (required whenever you changed the codebase):** end every final response with a ready-to-use commit message. Do not run `git commit` or `git push` yourself; only provide the message.
+  - Analyze **all** current changes, not just this task: run `git status --short` and `git diff HEAD --stat`, then read `git diff HEAD` for the files that matter (limit output as above). Include staged, unstaged, and untracked files.
+  - Format (Conventional Commits): `<type>(<scope>): <summary>` where type is `feat`, `fix`, `refactor`, `test`, `docs`, `build`, `ci`, or `chore`; scope is the service or module (e.g. `booking-service`, `common`, `gateway`); summary is imperative, lowercase, no period, max ~72 chars.
+  - Add a short body (bullets) explaining what changed and why, grouped by service/module. Mention new Flyway migrations, new env vars, gateway route changes, and `railconnect-common` changes explicitly.
+  - If the changes span unrelated concerns, propose separate commit messages with the files each one covers, instead of one vague message.
+  - If there are no changes, say so and omit the commit message.
 - Use the skills, agents, rules and workflows in `.agents/` when relevant (for example `springboot-*`, `java-reviewer`, `tdd-workflow`, `code-review`).
 
 ---
