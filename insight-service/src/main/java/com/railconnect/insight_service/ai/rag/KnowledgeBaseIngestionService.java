@@ -72,6 +72,11 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
      * @return number of documents successfully ingested
      */
     public synchronized int ingestKnowledgeBase(boolean force) {
+        if (!aiProperties.getFeatures().isRagEnabled()) {
+            log.info("RAG feature is disabled in configuration. Skipping knowledge base ingestion.");
+            return 0;
+        }
+
         if (!force && isAlreadyIngested()) {
             log.info("RAG railway knowledge base has already been ingested into Qdrant vector store. Skipping re-ingestion.");
             return 0;
@@ -89,8 +94,8 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
             return 0;
         }
 
-        int targetDimension = embeddingModel.dimensions() > 0 ? embeddingModel.dimensions() : EXPECTED_VECTOR_DIM;
         try {
+            int targetDimension = embeddingModel.dimensions() > 0 ? embeddingModel.dimensions() : EXPECTED_VECTOR_DIM;
             float[] probe = embeddingModel.embed("railconnect health probe");
             if (probe == null || probe.length != targetDimension) {
                 log.warn("RAG knowledge base ingestion skipped: configured EmbeddingModel returned vector with dimension {} (expected: {}).",

@@ -1,9 +1,11 @@
 package com.railconnect.insight_service.controller;
 
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.railconnect.common.annotation.RequireRoles;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.exception.GlobalExceptionHandler;
 import com.railconnect.insight_service.ai.AiChatService;
+import com.railconnect.insight_service.dto.AiAvailabilityDto;
 import com.railconnect.insight_service.dto.AiOperationalInsightDto;
 import com.railconnect.insight_service.dto.AiProviderStatusDto;
 import com.railconnect.insight_service.dto.ChatRequest;
@@ -29,6 +31,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
@@ -77,17 +82,66 @@ class InsightControllerTest {
     }
 
     @Test
-    void testProviderStatusEndpoint() throws Exception {
-        AiProviderStatusDto statusDto = new AiProviderStatusDto(
-                "GEMINI", "gemini-3.5-flash", true, true, "gemini-3.5-flash",
-                true, true, "gpt-4o-mini", "Priority: Gemini > OpenAI > Fallback", Map.of()
-        );
-
-        when(aiChatService.getProviderStatus()).thenReturn(statusDto);
+    void testProviderStatusEndpointExposesOnlyAvailability() throws Exception {
+        when(aiChatService.getAvailability()).thenReturn(new AiAvailabilityDto(true, "AVAILABLE"));
 
         mockMvc.perform(get("/api/v1/ai/providers/status"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.success").value(true))
+                .andExpect(jsonPath("$.data.available").value(true))
+                .andExpect(jsonPath("$.data.status").value("AVAILABLE"))
+                // Public response must not disclose provider or model identity.
+                .andExpect(jsonPath("$.data.activeProvider").doesNotExist())
+                .andExpect(jsonPath("$.data.activeModel").doesNotExist())
+                .andExpect(jsonPath("$.data.geminiModel").doesNotExist())
+                .andExpect(jsonPath("$.data.openaiModel").doesNotExist())
+                .andExpect(jsonPath("$.data.priorityRule").doesNotExist())
+                .andExpect(jsonPath("$.data.details").doesNotExist());
+    }
+
+    @Test
+    void testPublicProviderStatusPayloadContainsNoInternalIdentifiers() throws Exception {
+        when(aiChatService.getAvailability()).thenReturn(new AiAvailabilityDto(true, "AVAILABLE"));
+
+        String body = mockMvc.perform(get("/api/v1/ai/providers/status"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        // Guard against regressions that reintroduce internals into the public payload,
+        // regardless of which field name carries them.
+        for (String forbidden : new String[]{"gemini", "openai", "gpt-4o", "Qdrant", "Redis", "ChatClient", "Advisor"}) {
+            assertFalse(body.toLowerCase().contains(forbidden.toLowerCase()),
+                    "Public provider status must not mention '" + forbidden + "', but body was: " + body);
+        }
+    }
+
+    @Test
+    void testProviderDiagnosticsIsAnnotatedForOperatorRoles() throws Exception {
+        // Standalone MockMvc does not apply the SecurityAuthorizationAspect, so this asserts the
+        // declarative contract rather than the runtime denial. End-to-end denial is covered by
+        // InsightAuthorizationIntegrationTest, which boots the real context.
+        java.lang.reflect.Method m = InsightController.class
+                .getMethod("getProviderDiagnostics", String.class, String.class);
+        RequireRoles annotation = m.getAnnotation(RequireRoles.class);
+
+        assertNotNull(annotation, "@RequireRoles must guard provider diagnostics");
+        List<String> roles = List.of(annotation.value());
+        assertTrue(roles.contains(SecurityConstants.ROLE_ADMIN), "expected ROLE_ADMIN, got " + roles);
+        assertTrue(roles.contains(SecurityConstants.ROLE_OPERATOR), "expected ROLE_OPERATOR, got " + roles);
+        assertFalse(roles.contains(SecurityConstants.ROLE_USER), "ROLE_USER must not reach diagnostics");
+    }
+
+    @Test
+    void testProviderDiagnosticsReturnsDetailForOperator() throws Exception {
+        AiProviderStatusDto statusDto = new AiProviderStatusDto(
+                "GEMINI", "gemini-3.5-flash", true, true, "gemini-3.5-flash",
+                true, true, "gpt-4o-mini", "Priority: Gemini > OpenAI > Fallback", Map.of()
+        );
+        when(aiChatService.getProviderStatus()).thenReturn(statusDto);
+
+        mockMvc.perform(get("/api/v1/ai/providers/diagnostics")
+                        .header(SecurityConstants.USER_ROLES_HEADER, SecurityConstants.ROLE_OPERATOR))
+                .andExpect(status().isOk())
                 .andExpect(jsonPath("$.data.activeProvider").value("GEMINI"))
                 .andExpect(jsonPath("$.data.activeModel").value("gemini-3.5-flash"));
     }
@@ -175,6 +229,23 @@ class InsightControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data.ingestedDocuments").value(3))
                 .andExpect(jsonPath("$.data.status").value("SUCCESS"));
+
+        // Immediate repeat must be rate-limited (429).
+        mockMvc.perform(post("/api/v1/ai/rag/reingest?force=true"))
+                .andExpect(status().isTooManyRequests());
+    }
+
+    @Test
+    void testReingestKnowledgeBaseIsRestrictedToAdminAndSystem() throws Exception {
+        java.lang.reflect.Method m = InsightController.class
+                .getMethod("reingestKnowledgeBase", boolean.class, String.class, String.class);
+        RequireRoles annotation = m.getAnnotation(RequireRoles.class);
+
+        assertNotNull(annotation, "@RequireRoles must guard rag reingest");
+        List<String> roles = List.of(annotation.value());
+        assertTrue(roles.contains(SecurityConstants.ROLE_ADMIN));
+        assertTrue(roles.contains(SecurityConstants.ROLE_SYSTEM));
+        assertFalse(roles.contains(SecurityConstants.ROLE_OPERATOR), "ROLE_OPERATOR must not be permitted to reingest");
     }
 
     @Test

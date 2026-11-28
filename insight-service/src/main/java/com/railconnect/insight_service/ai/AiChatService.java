@@ -1,6 +1,7 @@
 package com.railconnect.insight_service.ai;
 
 import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.dto.AiAvailabilityDto;
 import com.railconnect.insight_service.dto.AiProviderStatusDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -180,6 +181,29 @@ public class AiChatService {
         if (cacheAdvisor != null) {
             builder.defaultAdvisors(cacheAdvisor);
         }
+    }
+
+    /**
+     * Public-safe availability summary. Reports only whether AI can currently serve a request,
+     * never which provider, model or pipeline is in use — see {@link AiAvailabilityDto}.
+     */
+    public AiAvailabilityDto getAvailability() {
+        boolean gemini = isGeminiAvailable();
+        boolean openai = isOpenAiAvailable();
+        boolean anyAvailable = gemini || openai;
+        boolean anyEnabled = aiProperties.getProviders().getGemini().isEnabled()
+                || aiProperties.getProviders().getOpenai().isEnabled();
+
+        String status;
+        if (anyAvailable) {
+            status = "AVAILABLE";
+        } else if (anyEnabled) {
+            // Configured but unreachable/disabled at runtime: partial capability.
+            status = "DEGRADED";
+        } else {
+            status = "UNAVAILABLE";
+        }
+        return new AiAvailabilityDto(anyAvailable, status);
     }
 
     public AiProviderStatusDto getProviderStatus() {

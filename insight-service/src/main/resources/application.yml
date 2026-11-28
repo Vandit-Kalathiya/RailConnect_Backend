@@ -161,7 +161,10 @@ management:
         include: health,info,prometheus,metrics
   endpoint:
     health:
-      show-details: always
+      # Never expose component detail publicly: this port is reachable without authentication and
+      # the detail payload reveals database, broker and vector-store topology. Operators can opt
+      # in per environment via MANAGEMENT_HEALTH_SHOW_DETAILS.
+      show-details: ${MANAGEMENT_HEALTH_SHOW_DETAILS:never}
     prometheus:
       enabled: true
   prometheus:

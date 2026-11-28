@@ -3,7 +3,9 @@ package com.railconnect.insight_service.controller;
 import com.railconnect.common.annotation.RequireRoles;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.dto.ApiResponse;
+import com.railconnect.common.context.UserContext;
 import com.railconnect.insight_service.ai.AiChatService;
+import com.railconnect.insight_service.dto.AiAvailabilityDto;
 import com.railconnect.insight_service.dto.AiOperationalInsightDto;
 import com.railconnect.insight_service.dto.AiProviderStatusDto;
 import com.railconnect.insight_service.dto.AnalyticsDashboardDto;
@@ -21,6 +23,9 @@ import com.railconnect.insight_service.service.DelayPredictionService;
 import com.railconnect.insight_service.service.PricingPredictionService;
 import com.railconnect.insight_service.service.RecommendationService;
 import jakarta.validation.Valid;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -30,15 +35,20 @@ import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.server.ResponseStatusException;
 
 import com.railconnect.insight_service.ai.rag.KnowledgeBaseIngestionService;
 
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.atomic.AtomicLong;
 
 @RestController
 @RequestMapping("/api/v1/ai")
 public class InsightController {
+
+    private static final Logger log = LoggerFactory.getLogger(InsightController.class);
+    private static final long RAG_REINGEST_COOLDOWN_MS = 60_000L;
 
     private final AiConciergeService conciergeService;
     private final PricingPredictionService pricingService;
@@ -47,6 +57,7 @@ public class InsightController {
     private final AnalyticsService analyticsService;
     private final AiChatService aiChatService;
     private final KnowledgeBaseIngestionService ingestionService;
+    private final AtomicLong lastReingestEpochMs = new AtomicLong(0L);
 
     public InsightController(AiConciergeService conciergeService,
                              PricingPredictionService pricingService,
@@ -64,8 +75,26 @@ public class InsightController {
         this.ingestionService = ingestionService;
     }
 
+    /**
+     * Public availability probe. Intentionally minimal: it must not disclose provider names,
+     * model identifiers or internal pipeline state. Full detail lives in
+     * {@link #getProviderDiagnostics(String, String)} behind role protection.
+     */
     @GetMapping("/providers/status")
-    public ResponseEntity<ApiResponse<AiProviderStatusDto>> getProviderStatus(
+    public ResponseEntity<ApiResponse<AiAvailabilityDto>> getProviderStatus(
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        AiAvailabilityDto availability = aiChatService.getAvailability();
+        return ResponseEntity.ok(ApiResponse.success(availability, "AI availability retrieved successfully", correlationId));
+    }
+
+    /**
+     * Operator-only diagnostics: provider names, model identifiers and pipeline configuration.
+     * Authorization is enforced by {@code SecurityAuthorizationAspect} via {@link RequireRoles}.
+     */
+    @GetMapping("/providers/diagnostics")
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    public ResponseEntity<ApiResponse<AiProviderStatusDto>> getProviderDiagnostics(
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
         AiProviderStatusDto status = aiChatService.getProviderStatus();
         return ResponseEntity.ok(ApiResponse.success(status, "AI LLM Provider status retrieved successfully", correlationId));
@@ -156,11 +185,24 @@ public class InsightController {
     }
 
     @PostMapping("/rag/reingest")
-    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_OPERATOR})
+    @RequireRoles({SecurityConstants.ROLE_ADMIN, SecurityConstants.ROLE_SYSTEM})
     public ResponseEntity<ApiResponse<Map<String, Object>>> reingestKnowledgeBase(
             @RequestParam(required = false, defaultValue = "true") boolean force,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userId,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String actor = (userId != null && !userId.isBlank()) ? userId : UserContext.getUserId();
+        long now = System.currentTimeMillis();
+        long prev = lastReingestEpochMs.get();
+        if ((prev > 0 && (now - prev) < RAG_REINGEST_COOLDOWN_MS)
+                || !lastReingestEpochMs.compareAndSet(prev, now)) {
+            log.warn("AUDIT rag_reingest_rate_limited actor={} forced={} correlationId={}", actor, force, correlationId);
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Knowledge base re-ingestion is rate-limited; retry after cooldown.");
+        }
+
         int ingestedCount = ingestionService.ingestKnowledgeBase(force);
+        log.info("AUDIT rag_reingest actor={} forced={} ingestedDocuments={} correlationId={}",
+                actor, force, ingestedCount, correlationId);
         Map<String, Object> payload = Map.of(
                 "ingestedDocuments", ingestedCount,
                 "forced", force,
