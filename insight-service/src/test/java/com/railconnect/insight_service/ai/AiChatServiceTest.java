@@ -25,9 +25,13 @@ import org.springframework.ai.chat.cache.semantic.SemanticCacheAdvisor;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 /**
@@ -62,6 +66,7 @@ class AiChatServiceTest {
                 MessageWindowChatMemory.builder().build(),
                 emptyProvider(),
                 emptySemanticCacheProvider(),
+                new com.railconnect.insight_service.ai.tools.ToolCallerContext(),
                 "gemini-3.5-flash",
                 "gpt-4o-mini");
     }
@@ -151,12 +156,32 @@ class AiChatServiceTest {
     }
 
     @Test
-    void primaryProviderFailure_fallsBackToSecondary() {
-        when(googleGenAiChatModel.call(any(Prompt.class))).thenThrow(new RuntimeException("gemini down"));
+    void transientPrimaryFailure_fallsBackToSecondary() {
+        // A connection failure is retryable, so the fallback provider is attempted.
+        when(googleGenAiChatModel.call(any(Prompt.class)))
+                .thenThrow(new org.springframework.web.client.ResourceAccessException("connection reset"));
         when(openAiChatModel.call(any(Prompt.class))).thenReturn(reply("from openai fallback"));
 
         AiChatService service = service(openAiProvider(openAiChatModel), geminiProvider(googleGenAiChatModel));
 
         assertEquals("from openai fallback", service.chat("c1", "hello"));
+    }
+
+    @Test
+    void nonRetryablePrimaryFailure_doesNotFailOverAndSurfacesTheRealCause() {
+        // An invalid key or malformed request fails identically on the other provider, so the
+        // call must fail fast with the original cause rather than masking it as an outage.
+        when(googleGenAiChatModel.call(any(Prompt.class)))
+                .thenThrow(new org.springframework.web.client.HttpClientErrorException(
+                        org.springframework.http.HttpStatus.UNAUTHORIZED, "401 Unauthorized"));
+
+        AiChatService service = service(openAiProvider(openAiChatModel), geminiProvider(googleGenAiChatModel));
+
+        AiUnavailableException ex = assertThrows(AiUnavailableException.class,
+                () -> service.chat("c1", "hello"));
+        assertTrue(ex.getMessage().contains("rejected the request"),
+                "the error must identify a rejected request, not a provider outage: " + ex.getMessage());
+        assertNotNull(ex.getCause(), "the original cause must be preserved");
+        verify(openAiChatModel, never()).call(any(Prompt.class));
     }
 }

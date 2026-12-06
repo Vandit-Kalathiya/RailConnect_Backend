@@ -78,7 +78,13 @@ class InsightServiceTest {
         aiOutputValidator = new AiOutputValidator(Validation.buildDefaultValidatorFactory().getValidator());
         aiProperties = new AiProperties();
 
-        conciergeService = new AiConciergeServiceImpl(conversationRepository, messageRepository, railwayTools, aiChatService, aiProperties, new com.railconnect.insight_service.ai.tools.ToolCallerContext());
+        var toolCallerContext = new com.railconnect.insight_service.ai.tools.ToolCallerContext();
+        var aiToolPolicy = new com.railconnect.insight_service.ai.policy.AiToolPolicy(railwayTools);
+        var aiPolicyService = new com.railconnect.insight_service.ai.policy.AiPolicyService(
+                new com.railconnect.insight_service.ai.policy.AiIntentClassifier(),
+                aiToolPolicy, aiProperties, java.time.Duration.ofSeconds(30), 5, 8000);
+
+        conciergeService = new AiConciergeServiceImpl(conversationRepository, messageRepository, railwayTools, aiChatService, aiProperties, toolCallerContext, aiPolicyService);
         pricingService = new PricingPredictionServiceImpl(aiChatService, aiOutputValidator, aiProperties, insightEventPublisher, catalogServiceClient);
         delayService = new DelayPredictionServiceImpl(insightEventPublisher, aiChatService, aiOutputValidator, aiProperties, operationalSignalService, influxTelemetryQueryService);
         recommendationService = new RecommendationServiceImpl(recommendationRepository, insightEventPublisher, aiChatService, aiOutputValidator, aiProperties, catalogServiceClient);
@@ -106,7 +112,10 @@ class InsightServiceTest {
         when(messageRepository.save(any(ChatMessage.class))).thenReturn(new ChatMessage());
         when(aiChatService.chat(eq("conv-2"), anyString(), any())).thenThrow(new AiUnavailableException("no provider"));
 
-        ChatResponse response = conciergeService.chat("user-1", new ChatRequest("conv-2", "hi"));
+        // The message must be in scope, otherwise policy refuses the turn before the model call
+        // and the degradation path under test is never reached.
+        ChatResponse response = conciergeService.chat("user-1",
+                new ChatRequest("conv-2", "Which trains run from NDLS to BCT?"));
 
         assertNotNull(response.getReply());
         assertFalse(response.getReply().isBlank());

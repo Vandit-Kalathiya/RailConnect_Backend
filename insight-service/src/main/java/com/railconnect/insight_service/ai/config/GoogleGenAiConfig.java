@@ -3,11 +3,11 @@ package com.railconnect.insight_service.ai.config;
 import com.google.genai.Client;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnMissingBean;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
+import org.springframework.core.env.Environment;
 import org.springframework.util.StringUtils;
 
 /**
@@ -28,13 +28,14 @@ public class GoogleGenAiConfig {
 
     @Bean
     @ConditionalOnMissingBean
-    public Client googleGenAiClient(
-            @Value("${spring.ai.google.genai.api-key:}") String apiKey,
-            @Value("${spring.ai.google.genai.project-id:}") String projectId,
-            @Value("${spring.ai.google.genai.location:}") String location) {
+    public Client googleGenAiClient(Environment environment) {
+        String apiKey = environment.getProperty("spring.ai.google.genai.api-key", "");
+        String projectId = environment.getProperty("spring.ai.google.genai.project-id", "");
+        String location = environment.getProperty("spring.ai.google.genai.location", "");
         if (StringUtils.hasText(apiKey)) {
-            log.info("Configuring Google GenAI Client with provided API key.");
-            return Client.builder().apiKey(apiKey).build();
+            String trimmedKey = apiKey.trim();
+            log.info("Configuring Google GenAI Client with provided API key (length={}).", trimmedKey.length());
+            return Client.builder().apiKey(trimmedKey).build();
         }
         if (StringUtils.hasText(projectId) && StringUtils.hasText(location)) {
             log.info("Configuring Google GenAI Client with Vertex AI (project: {}, location: {}).", projectId, location);

@@ -40,6 +40,9 @@ class RailwayToolsPnrOwnershipTest {
     }
 
     private RailwayTools tools() {
+        // checkPnrStatus is only reachable on a BOOKING_PNR turn; bind the intent the concierge
+        // would have set so these tests exercise ownership logic rather than the tool allowlist.
+        callerContext.setIntent(com.railconnect.insight_service.ai.policy.AiIntent.BOOKING_PNR);
         return new RailwayTools(catalogServiceClient, bookingServiceClient, tracker, callerContext);
     }
 

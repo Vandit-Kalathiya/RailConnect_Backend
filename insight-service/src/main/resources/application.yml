@@ -69,10 +69,10 @@ spring:
     # --- Google Gemini (ChatModel + EmbeddingModel) ---
     google:
       genai:
-        api-key: ${GEMINI_API_KEY:${GOOGLE_AI_GEMINI_API_KEY:}}
+        api-key: ${GEMINI_API_KEY}
         chat:
           options:
-            model: ${GEMINI_MODEL:gemini-3.5-flash}
+            model: ${GEMINI_MODEL:gemini-3.5-flash-lite}
             temperature: ${AI_TEMPERATURE:0.7}
         embedding:
           options:
@@ -115,6 +115,12 @@ railconnect:
       # How long a live delay observation stays usable. Beyond this the forecast reports
       # INSUFFICIENT_DATA rather than presenting a stale reading as current.
       live-signal-freshness: ${AI_DELAY_SIGNAL_FRESHNESS:PT30M}
+    policy:
+      # Per-turn bounds for a tool-calling concierge turn. A turn exceeding any of these stops
+      # rather than continuing to spend.
+      turn-deadline: ${AI_POLICY_TURN_DEADLINE:PT30S}
+      max-steps: ${AI_POLICY_MAX_STEPS:5}
+      max-tokens: ${AI_POLICY_MAX_TOKENS:8000}
     clients:
       train-catalog-service-url: ${TRAIN_CATALOG_SERVICE_URL:http://localhost:4002}
       booking-service-url: ${BOOKING_SERVICE_URL:http://localhost:4003}

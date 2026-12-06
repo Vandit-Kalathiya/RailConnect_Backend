@@ -174,7 +174,9 @@ public class TrainOperationControllerTest {
                 .name("Test Sim")
                 .status(com.railconnect.simulation_service.domain.simulation.SimulationStatus.RUNNING)
                 .build();
-        when(simulationRepository.findById(simId)).thenReturn(java.util.Optional.of(sim));
+        // ensureSimulationExists guards on existsById, not findById: that is the only lookup this
+        // endpoint performs, so it is the only one stubbed here.
+        when(simulationRepository.existsById(simId)).thenReturn(true);
 
         com.railconnect.simulation_service.client.dto.TrainCatalogDto catalogDto = com.railconnect.simulation_service.client.dto.TrainCatalogDto.builder()
                 .id("train-20901")
@@ -200,7 +202,6 @@ public class TrainOperationControllerTest {
                 )
         );
         when(timetableCalculator.calculateFromCatalogSchedules(Mockito.any(), Mockito.any(), Mockito.any())).thenReturn(timetable);
-        when(trainOperationRepository.save(Mockito.any())).thenAnswer(inv -> inv.getArgument(0));
         when(trainOperationRepository.saveAndFlush(Mockito.any())).thenAnswer(inv -> inv.getArgument(0));
 
         String requestJson = """

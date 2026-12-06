@@ -4,6 +4,8 @@ import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.insight_service.ai.AiChatService;
 import com.railconnect.insight_service.ai.AiUnavailableException;
 import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.ai.policy.AiPolicyService;
+import com.railconnect.insight_service.ai.policy.AiTurnDecision;
 import com.railconnect.insight_service.ai.tools.RailwayTools;
 import com.railconnect.insight_service.ai.tools.ToolCallerContext;
 import com.railconnect.insight_service.dto.ChatRequest;
@@ -32,19 +34,22 @@ public class AiConciergeServiceImpl implements AiConciergeService {
     private final AiChatService aiChatService;
     private final AiProperties aiProperties;
     private final ToolCallerContext toolCallerContext;
+    private final AiPolicyService aiPolicyService;
 
     public AiConciergeServiceImpl(ChatConversationRepository conversationRepository,
                                   ChatMessageRepository messageRepository,
                                   RailwayTools railwayTools,
                                   AiChatService aiChatService,
                                   AiProperties aiProperties,
-                                  ToolCallerContext toolCallerContext) {
+                                  ToolCallerContext toolCallerContext,
+                                  AiPolicyService aiPolicyService) {
         this.conversationRepository = conversationRepository;
         this.messageRepository = messageRepository;
         this.railwayTools = railwayTools;
         this.aiChatService = aiChatService;
         this.aiProperties = aiProperties;
         this.toolCallerContext = toolCallerContext;
+        this.aiPolicyService = aiPolicyService;
     }
 
     @Override
@@ -70,28 +75,39 @@ public class AiConciergeServiceImpl implements AiConciergeService {
             assistantReply = "The AI Concierge feature is currently disabled.";
             toolsExecuted = List.of();
         } else {
-            try {
-                // Bind the authenticated caller for the duration of the tool-calling turn so
-                // singleton @Tool beans can enforce ownership. An anonymous turn is bound as
-                // null, which the PNR tool refuses outright.
-                boolean authenticated = !"guest-user".equals(effectiveUserId);
-                toolCallerContext.setCaller(authenticated ? effectiveUserId : null);
+            // Policy is evaluated before any model call: an out-of-scope or injection-style turn
+            // is refused here, so it costs zero tool invocations and zero model tokens.
+            AiTurnDecision decision = aiPolicyService.evaluate(request.getMessage());
+            if (!decision.isAllowed()) {
+                assistantReply = decision.refusalMessage();
+                toolsExecuted = List.of();
+            } else {
                 try {
-                    assistantReply = aiChatService.chat(conversation.getId(), request.getMessage(), railwayTools);
-                    toolsExecuted = railwayTools.drainInvokedTools();
-                } finally {
-                    toolCallerContext.clear();
+                    // Bind the authenticated caller for the duration of the tool-calling turn so
+                    // singleton @Tool beans can enforce ownership. An anonymous turn is bound as
+                    // null, which the PNR tool refuses outright.
+                    boolean authenticated = !"guest-user".equals(effectiveUserId);
+                    toolCallerContext.setCaller(authenticated ? effectiveUserId : null);
+                    toolCallerContext.setIntent(decision.intent());
+                    // Bind the turn's budget so each tool invocation is charged against it.
+                    toolCallerContext.setBudget(decision.budget());
+                    try {
+                        assistantReply = aiChatService.chat(conversation.getId(), request.getMessage(), decision.tools());
+                        toolsExecuted = railwayTools.drainInvokedTools();
+                    } finally {
+                        toolCallerContext.clear();
+                    }
+                } catch (AiUnavailableException ex) {
+                    log.warn("AI Concierge unavailable: {}", ex.getMessage());
+                    assistantReply = "The AI Concierge is temporarily unavailable. Please try again shortly, or use the "
+                            + "schedule/PNR/availability screens directly.";
+                    toolsExecuted = List.of();
+                } catch (Exception ex) {
+                    log.warn("AI Concierge execution error, falling back gracefully: {}", ex.getMessage(), ex);
+                    assistantReply = "I can assist you with live train schedules, seat availability, booking status, and station amenities. "
+                            + "Please check the live schedule or PNR screens directly while our AI models re-synchronize.";
+                    toolsExecuted = List.of();
                 }
-            } catch (AiUnavailableException ex) {
-                log.warn("AI Concierge unavailable: {}", ex.getMessage());
-                assistantReply = "The AI Concierge is temporarily unavailable. Please try again shortly, or use the "
-                        + "schedule/PNR/availability screens directly.";
-                toolsExecuted = List.of();
-            } catch (Exception ex) {
-                log.warn("AI Concierge execution error, falling back gracefully: {}", ex.getMessage(), ex);
-                assistantReply = "I can assist you with live train schedules, seat availability, booking status, and station amenities. "
-                        + "Please check the live schedule or PNR screens directly while our AI models re-synchronize.";
-                toolsExecuted = List.of();
             }
         }
 

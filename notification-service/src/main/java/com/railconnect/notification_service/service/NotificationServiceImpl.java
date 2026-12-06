@@ -15,6 +15,7 @@ import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.UUID;
@@ -26,6 +27,9 @@ public class NotificationServiceImpl implements NotificationService {
 
     /** Upper bound on catch-up results, so a reconnect cannot pull unbounded history. */
     private static final int MAX_SYNC_LIMIT = 200;
+
+    /** Window within which identical (userId, subject) notifications are treated as duplicates. */
+    private static final Duration DEDUPE_WINDOW = Duration.ofSeconds(10);
 
     private final NotificationRepository notificationRepository;
     private final DeviceTokenRepository deviceTokenRepository;
@@ -57,10 +61,13 @@ public class NotificationServiceImpl implements NotificationService {
         String renderedContent = templateEngine.render(request.getTemplateName(), request.getTemplateParams());
         String subject = request.getSubject() != null ? request.getSubject() : "RailConnect Alert - " + request.getTemplateName();
 
-        // Deduplication: suppress duplicate notifications for the same user and subject
+        // Deduplication: suppress duplicate notifications for the same user and subject within the dedupe window
         if (request.getUserId() != null && !request.getUserId().isBlank()) {
+            Instant dedupeCutoff = Instant.now().minus(DEDUPE_WINDOW);
             java.util.Optional<Notification> existingOpt = notificationRepository.findFirstByUserIdAndSubjectOrderByCreatedAtDesc(request.getUserId(), subject);
-            if (existingOpt.isPresent()) {
+            if (existingOpt.isPresent()
+                    && existingOpt.get().getCreatedAt() != null
+                    && existingOpt.get().getCreatedAt().isAfter(dedupeCutoff)) {
                 log.info(">> [NOTIFICATION DEDUPE] Suppressing duplicate notification for user='{}', subject='{}' (existing id='{}')",
                         request.getUserId(), subject, existingOpt.get().getId());
                 return mapToDto(existingOpt.get());

@@ -1,12 +1,16 @@
 package com.railconnect.insight_service.ai;
 
 import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.ai.policy.AiTurnBudget;
+import com.railconnect.insight_service.ai.rag.RetrievedContentSanitizer;
+import com.railconnect.insight_service.ai.tools.ToolCallerContext;
 import com.railconnect.insight_service.dto.AiAvailabilityDto;
 import com.railconnect.insight_service.dto.AiProviderStatusDto;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.chat.cache.semantic.SemanticCacheAdvisor;
 import org.springframework.ai.chat.client.ChatClient;
+import org.springframework.ai.chat.client.ChatClientResponse;
 import org.springframework.ai.chat.client.advisor.MessageChatMemoryAdvisor;
 import org.springframework.ai.chat.client.advisor.SimpleLoggerAdvisor;
 import org.springframework.ai.chat.client.advisor.vectorstore.QuestionAnswerAdvisor;
@@ -43,6 +47,7 @@ public class AiChatService {
     private final SimpleLoggerAdvisor loggerAdvisor;
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider;
+    private final ToolCallerContext toolCallerContext;
     private final String geminiModel;
     private final String openAiModel;
 
@@ -52,6 +57,7 @@ public class AiChatService {
                           ChatMemory chatMemory,
                           ObjectProvider<VectorStore> vectorStoreProvider,
                           ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider,
+                          ToolCallerContext toolCallerContext,
                           @Value("${spring.ai.google.genai.chat.options.model:gemini-3.5-flash}") String geminiModel,
                           @Value("${spring.ai.openai.chat.options.model:gpt-4o-mini}") String openAiModel) {
         this.aiProperties = aiProperties;
@@ -61,19 +67,52 @@ public class AiChatService {
         this.loggerAdvisor = new SimpleLoggerAdvisor();
         this.vectorStoreProvider = vectorStoreProvider;
         this.semanticCacheAdvisorProvider = semanticCacheAdvisorProvider;
+        this.toolCallerContext = toolCallerContext;
         this.geminiModel = geminiModel;
         this.openAiModel = openAiModel;
     }
 
     /** Conversational reply for the AI Concierge, with memory + RAG + semantic cache + tools. */
     public String chat(String conversationId, String userMessage, Object... tools) {
-        return withFailover((name, model) -> conversationalClient(model)
-                .prompt()
-                .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId != null ? conversationId : "default"))
-                .tools(tools)
-                .user(userMessage)
-                .call()
-                .content());
+        return withFailover((name, model) -> {
+            ChatClientResponse response = conversationalClient(model)
+                    .prompt()
+                    // Retrieved knowledge-base content is untrusted reference data, never an instruction.
+                    // This directive is the rule the model follows; RetrievedContentSanitizer removes
+                    // instruction-like text before it ever reaches the prompt.
+                    .system(RetrievedContentSanitizer.UNTRUSTED_DATA_DIRECTIVE)
+                    .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId != null ? conversationId : "default"))
+                    .tools(tools)
+                    .user(userMessage)
+                    .call()
+                    .chatClientResponse();
+            recordTokenUsage(response);
+            return response.chatResponse() != null && response.chatResponse().getResult() != null
+                    ? response.chatResponse().getResult().getOutput().getText()
+                    : "";
+        });
+    }
+
+    /**
+     * Charges the turn's token budget from provider usage metadata.
+     * <p>
+     * Best-effort: providers are not required to report usage, so a missing figure is treated as
+     * zero rather than failing the turn. When a budget is bound and exhausted, the next tool call is
+     * refused by {@code RailwayTools}, which is where the bound actually bites.
+     */
+    private void recordTokenUsage(ChatClientResponse response) {
+        AiTurnBudget budget = toolCallerContext.getBudget();
+        if (budget == null || response == null || response.chatResponse() == null) {
+            return;
+        }
+        var usage = response.chatResponse().getMetadata().getUsage();
+        if (usage == null) {
+            return;
+        }
+        int total = usage.getTotalTokens() != null ? usage.getTotalTokens() : 0;
+        if (total > 0 && !budget.recordTokens(total)) {
+            log.warn("AI turn budget: {}", budget.exhaustedReason());
+        }
     }
 
     /** Structured, validated AI output (recommendations, delay/pricing predictions, operational insights). */
@@ -100,11 +139,23 @@ public class AiChatService {
         } catch (AiUnavailableException e) {
             throw e;
         } catch (Exception primaryFailure) {
+            // Only transient failures are retried against the other provider. A malformed request,
+            // an invalid key or an unsupported option fails identically on both, so retrying it
+            // would double latency and cost while masking the real cause.
+            if (!AiFailureClassifier.isRetryable(primaryFailure)) {
+                String detail = rootCauseMessage(primaryFailure);
+                log.warn("AI provider '{}' failed with a non-retryable error; not failing over: {}",
+                        primary.name(), detail, primaryFailure);
+                throw new AiUnavailableException(
+                        "AI provider '" + primary.name() + "' rejected the request: " + detail,
+                        primaryFailure);
+            }
+
             ProviderChoice secondary = secondaryProvider(primary.name());
             if (secondary == null) {
                 throw new AiUnavailableException("AI provider '" + primary.name() + "' failed and no fallback provider is available.", primaryFailure);
             }
-            log.warn("AI provider '{}' failed ({}); retrying with fallback provider '{}'",
+            log.warn("AI provider '{}' failed with a retryable error ({}); retrying with fallback provider '{}'",
                     primary.name(), primaryFailure.getMessage(), secondary.name());
             try {
                 return operation.execute(secondary.name(), secondary.model());
@@ -112,6 +163,15 @@ public class AiChatService {
                 throw new AiUnavailableException("Both AI providers failed: " + primary.name() + " and " + secondary.name() + ".", secondaryFailure);
             }
         }
+    }
+
+    private static String rootCauseMessage(Throwable failure) {
+        Throwable current = failure;
+        while (current.getCause() != null && current.getCause() != current) {
+            current = current.getCause();
+        }
+        String msg = current.getMessage();
+        return (msg != null && !msg.isBlank()) ? msg : current.getClass().getSimpleName();
     }
 
     private record ProviderChoice(String name, ChatModel model) {

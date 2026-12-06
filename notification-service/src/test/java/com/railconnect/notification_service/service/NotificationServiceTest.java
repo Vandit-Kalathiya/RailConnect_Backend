@@ -13,6 +13,7 @@ import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
+import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -115,5 +116,64 @@ class NotificationServiceTest {
         notificationService.deleteNotification("notif-1", "user-1");
 
         verify(notificationRepository, times(1)).delete(sampleNotification);
+    }
+
+    @Test
+    void testSendNotificationSuppressesDuplicateWithinDedupeWindow() {
+        Notification recentNotification = new Notification(
+                "notif-recent", "user-1", "GENERIC", "IN_APP",
+                "user@railconnect.com", "Welcome to RailConnect - Login Successful", "Logged in", "SENT"
+        );
+        recentNotification.setCreatedAt(Instant.now().minusSeconds(2));
+
+        SendNotificationRequest request = new SendNotificationRequest(
+                "user-1", "GENERIC", "IN_APP", "user@railconnect.com",
+                "Welcome to RailConnect - Login Successful", Map.of()
+        );
+
+        when(templateEngine.render(eq("GENERIC"), any())).thenReturn("Logged in");
+        when(notificationRepository.findFirstByUserIdAndSubjectOrderByCreatedAtDesc(
+                "user-1", "Welcome to RailConnect - Login Successful"))
+                .thenReturn(Optional.of(recentNotification));
+
+        NotificationDto dto = notificationService.sendNotification(request);
+
+        assertNotNull(dto);
+        assertEquals("notif-recent", dto.getId());
+        verify(notificationRepository, never()).save(any(Notification.class));
+        verify(realtimePushService, never()).sendPrivateNotification(any(), any());
+    }
+
+    @Test
+    void testSendNotificationAllowsSameSubjectAfterDedupeWindow() {
+        Notification oldNotification = new Notification(
+                "notif-old", "user-1", "GENERIC", "IN_APP",
+                "user@railconnect.com", "Welcome to RailConnect - Login Successful", "Logged in earlier", "SENT"
+        );
+        oldNotification.setCreatedAt(Instant.now().minusSeconds(60));
+
+        Notification newNotification = new Notification(
+                "notif-new", "user-1", "GENERIC", "IN_APP",
+                "user@railconnect.com", "Welcome to RailConnect - Login Successful", "Logged in now", "SENT"
+        );
+
+        SendNotificationRequest request = new SendNotificationRequest(
+                "user-1", "GENERIC", "IN_APP", "user@railconnect.com",
+                "Welcome to RailConnect - Login Successful", Map.of()
+        );
+
+        when(templateEngine.render(eq("GENERIC"), any())).thenReturn("Logged in now");
+        when(notificationRepository.findFirstByUserIdAndSubjectOrderByCreatedAtDesc(
+                "user-1", "Welcome to RailConnect - Login Successful"))
+                .thenReturn(Optional.of(oldNotification));
+        when(notificationRepository.save(any(Notification.class))).thenReturn(newNotification);
+
+        NotificationDto dto = notificationService.sendNotification(request);
+
+        assertNotNull(dto);
+        assertEquals("notif-new", dto.getId());
+        verify(notificationRepository, times(1)).save(any(Notification.class));
+        verify(realtimePushService, times(1)).sendPrivateNotification(eq("user-1"), any());
+        verify(eventPublisher, times(1)).publishNotificationSent(eq("notif-new"), any());
     }
 }

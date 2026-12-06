@@ -113,6 +113,91 @@ class AuthServiceTest {
         verify(authEventPublisher, times(1)).publishEvent(eq(com.railconnect.common.event.auth.AuthEventType.USER_REGISTERED), any(), any(), any(), any(), any(), any());
     }
 
+    // ------------------------------------------------------------------ OTP request
+
+    @Test
+    void testRequestOtpForEmailPublishesEmailChannel() {
+        var request = com.railconnect.user_service.auth.dto.OtpRequest.builder()
+                .email("alice@railconnect.com")
+                .build();
+
+        var response = authService.requestOtp(request, "127.0.0.1", "JUnit");
+
+        assertEquals("EMAIL", response.get("channel"));
+        verify(authEventPublisher, times(1)).publishEvent(
+                eq(com.railconnect.common.event.auth.AuthEventType.OTP_REQUESTED),
+                isNull(),
+                eq("alice@railconnect.com"),
+                isNull(),
+                eq("127.0.0.1"),
+                eq("JUnit"),
+                any());
+    }
+
+    @Test
+    void testRequestOtpForPhonePublishesSmsChannel() {
+        var request = com.railconnect.user_service.auth.dto.OtpRequest.builder()
+                .phoneNumber("+919876543210")
+                .build();
+
+        var response = authService.requestOtp(request, "127.0.0.1", "JUnit");
+
+        assertEquals("SMS", response.get("channel"));
+        verify(authEventPublisher, times(1)).publishEvent(
+                eq(com.railconnect.common.event.auth.AuthEventType.OTP_REQUESTED),
+                isNull(),
+                isNull(),
+                eq("+919876543210"),
+                eq("127.0.0.1"),
+                eq("JUnit"),
+                any());
+    }
+
+    /**
+     * The OTP request path is pre-authentication and accepts arbitrary input. If the published
+     * event carried a real user id for known accounts and null for unknown ones, any consumer of
+     * {@code auth.events} could distinguish registered addresses from unregistered ones, turning an
+     * internal topic into a user-enumeration oracle. Attribution must therefore stay uniform.
+     */
+    @Test
+    void testRequestOtpNeverRevealsWhetherTheAccountExists() {
+        var known = authService.requestOtp(
+                com.railconnect.user_service.auth.dto.OtpRequest.builder().email("alice@railconnect.com").build(),
+                "127.0.0.1", "JUnit");
+
+        var unknown = authService.requestOtp(
+                com.railconnect.user_service.auth.dto.OtpRequest.builder().email("nobody@railconnect.com").build(),
+                "127.0.0.1", "JUnit");
+
+        // Identical outward shape for a registered and an unregistered address.
+        assertEquals(known.get("channel"), unknown.get("channel"));
+        assertEquals(known.get("expiresIn"), unknown.get("expiresIn"));
+
+        // The strongest form of the guarantee: the user store is never consulted at all on this
+        // path, so there is no account-existence signal to leak in the first place.
+        verify(userRepository, never()).findByEmail(any());
+        verify(userRepository, never()).findByPhoneNumber(any());
+
+        verify(authEventPublisher, times(2)).publishEvent(
+                eq(com.railconnect.common.event.auth.AuthEventType.OTP_REQUESTED),
+                isNull(),
+                any(),
+                any(),
+                any(),
+                any(),
+                any());
+    }
+
+    @Test
+    void testRequestOtpWithNoTargetIsRejected() {
+        var request = com.railconnect.user_service.auth.dto.OtpRequest.builder().build();
+
+        assertThrows(com.railconnect.common.exception.ValidationException.class,
+                () -> authService.requestOtp(request, "127.0.0.1", "JUnit"));
+
+        verify(authEventPublisher, never()).publishEvent(any(), any(), any(), any(), any(), any(), any());
+    }
+
     @Test
     void testRegisterDuplicateEmailThrows() {
         RegisterRequest request = new RegisterRequest("alice@railconnect.com", "Password#12345", "Alice Smith", "1234567890");
