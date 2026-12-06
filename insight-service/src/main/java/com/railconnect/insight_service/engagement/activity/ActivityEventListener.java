@@ -46,7 +46,8 @@ public class ActivityEventListener {
     }
 
     @KafkaListener(groupId = "insight-service-group", topics = {
-            KafkaTopics.BOOKING_EVENTS, KafkaTopics.PAYMENT_EVENTS, KafkaTopics.INVENTORY_EVENTS, KafkaTopics.REVIEW_EVENTS,
+            KafkaTopics.BOOKING_EVENTS, KafkaTopics.PAYMENT_EVENTS, KafkaTopics.INVENTORY_EVENTS,
+            KafkaTopics.REVIEW_EVENTS, KafkaTopics.FEEDBACK_EVENTS,
             "simulation.delay.event", "simulation.train.state"
     })
     public void onDomainEvent(ConsumerRecord<String, Map<String, Object>> record) {
@@ -54,21 +55,44 @@ public class ActivityEventListener {
         metrics.recordEventConsumed(record.topic());
 
         String idempotencyKey = idempotencyKeyFor(raw, record);
-        if (!idempotencyGuard.markIfNotProcessed(idempotencyKey)) {
+        if (!idempotencyGuard.isAlreadyProcessed(idempotencyKey)) {
+            processEvent(record, raw);
+        } else {
             log.debug("Skipping already-processed event '{}' on topic '{}' (35)", idempotencyKey, record.topic());
+        }
+    }
+
+    /**
+     * Processes one record and only then records it as handled.
+     * <p>
+     * The ordering matters: marking the key <em>before</em> processing meant a failure left the
+     * event permanently marked as done, so the retry was skipped and the event was lost silently.
+     * Here a failure propagates, the key is not recorded, and the container's error handler retries
+     * the record and eventually routes it to the DLQ.
+     */
+    private void processEvent(ConsumerRecord<String, Map<String, Object>> record, RawDomainEvent raw) {
+        Optional<ActivityEvent> normalized = normalizer.normalize(raw);
+        if (normalized.isEmpty()) {
+            // Nothing to project: record it so redelivery does not re-run normalization.
+            idempotencyGuard.markProcessed(idempotencyKeyFor(raw, record));
             return;
         }
 
+        ActivityEvent event = normalized.get();
         try {
-            Optional<ActivityEvent> normalized = normalizer.normalize(raw);
-            normalized.ifPresent(event -> {
-                updateLegacySignals(raw, event);
-                pipeline.process(event);
-            });
+            updateLegacySignals(raw, event);
+            pipeline.process(event);
         } catch (Exception ex) {
+            // Deliberately not swallowed. Swallowing returned normally, so Kafka committed the
+            // offset and the event was lost with only a log line. Rethrowing lets the configured
+            // error handler retry and then dead-letter a genuinely poisonous record.
             metrics.recordIngestionFailure(record.topic());
-            log.error("Failed to process domain event from topic '{}': {}", record.topic(), ex.getMessage(), ex);
+            log.error("Failed to process domain event from topic '{}'; will be retried/DLQ'd: {}",
+                    record.topic(), ex.getMessage(), ex);
+            throw ex;
         }
+
+        idempotencyGuard.markProcessed(idempotencyKeyFor(raw, record));
     }
 
     private void updateLegacySignals(RawDomainEvent raw, ActivityEvent event) {

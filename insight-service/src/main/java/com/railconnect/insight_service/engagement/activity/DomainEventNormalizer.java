@@ -35,7 +35,16 @@ public class DomainEventNormalizer implements ActivityNormalizer {
 
     private static final Set<String> BOOKING_EVENT_TYPES = Set.of(
             "BookingCreated", "BookingConfirmed", "BookingCancelled", "BookingFailed", "BookingCompleted");
-    private static final Set<String> REVIEW_EVENT_TYPES = Set.of("ReviewSubmitted");
+
+    /**
+     * Review/feedback event types. feedback-service emits {@code FeedbackSubmitted} and
+     * {@code FeedbackModerated} on {@code feedback.events}; {@code ReviewSubmitted} is retained
+     * because the simulation and test fixtures still use it. Accepting both keeps the contract
+     * tolerant of either producer without silently dropping one of them.
+     */
+    private static final Set<String> REVIEW_EVENT_TYPES = Set.of(
+            "ReviewSubmitted", "FeedbackSubmitted", "FeedbackModerated");
+
     private static final Set<String> INVENTORY_EVENT_TYPES = Set.of(
             "SeatHeld", "SeatReleased", "SeatConfirmed", "RACPromoted", "WaitlistPromoted");
 
@@ -49,6 +58,9 @@ public class DomainEventNormalizer implements ActivityNormalizer {
                 KafkaTopics.PAYMENT_EVENTS, this::normalizeEnvelope,
                 KafkaTopics.INVENTORY_EVENTS, this::normalizeEnvelope,
                 KafkaTopics.REVIEW_EVENTS, this::normalizeEnvelope,
+                // feedback-service publishes to FEEDBACK_EVENTS, not REVIEW_EVENTS. Both are mapped
+                // so review activity is actually consumed rather than silently discarded.
+                KafkaTopics.FEEDBACK_EVENTS, this::normalizeEnvelope,
                 "simulation.delay.event", this::normalizeSimulationDelay,
                 "simulation.train.state", this::normalizeSimulationTrainState);
     }
@@ -95,9 +107,39 @@ public class DomainEventNormalizer implements ActivityNormalizer {
                 userId,
                 null,
                 isTrainScoped ? "Train" : entityTypeFor(eventType),
-                isTrainScoped ? trainNumber : asString(payload.get("holdReference") != null ? payload.get("holdReference") : payload.get("pnr")),
+                isTrainScoped ? trainNumber : entityIdFor(eventType, payload),
                 asString(raw.value().getOrDefault("source", raw.topic())),
                 payload));
+    }
+
+    /**
+     * Resolves the aggregate identifier for an enveloped event from its payload.
+     * <p>
+     * Each source service names its aggregate differently, so the key is chosen per event type
+     * rather than by a generic guess. {@code reviewId} is included because feedback-service sends it
+     * for review events; without it a review projected with a null entity id and could not be
+     * correlated back to the review.
+     */
+    private static String entityIdFor(String eventType, Map<String, Object> payload) {
+        if (REVIEW_EVENT_TYPES.contains(eventType)) {
+            String reviewId = asString(payload.get("reviewId"));
+            if (reviewId != null) {
+                return reviewId;
+            }
+        }
+        Object holdReference = payload.get("holdReference");
+        if (holdReference != null) {
+            return asString(holdReference);
+        }
+        Object pnr = payload.get("pnr");
+        if (pnr != null) {
+            return asString(pnr);
+        }
+        Object bookingId = payload.get("bookingId");
+        if (bookingId != null) {
+            return asString(bookingId);
+        }
+        return asString(payload.get("aggregateId"));
     }
 
     private Optional<ActivityEvent> normalizeSimulationDelay(RawDomainEvent raw) {

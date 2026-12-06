@@ -97,6 +97,15 @@ spring:
           prefix: "insight:semantic-cache:"
 
 railconnect:
+  kafka:
+    consumer:
+      # Bounded retry before a failing record is dead-lettered to insight.dlq. Unbounded retries
+      # would stall the partition and block every later record behind it.
+      max-retries: ${KAFKA_CONSUMER_MAX_RETRIES:3}
+      retry-initial-ms: ${KAFKA_CONSUMER_RETRY_INITIAL_MS:500}
+      retry-multiplier: ${KAFKA_CONSUMER_RETRY_MULTIPLIER:2.0}
+      retry-max-ms: ${KAFKA_CONSUMER_RETRY_MAX_MS:5000}
+
   ai:
     providers:
       openai:
