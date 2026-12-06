@@ -19,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -28,6 +29,12 @@ import java.util.stream.Collectors;
 public class RecommendationServiceImpl implements RecommendationService {
 
     private static final Logger log = LoggerFactory.getLogger(RecommendationServiceImpl.class);
+
+    /** Maximum recommendations returned to a caller. */
+    private static final int MAX_RECOMMENDATIONS = 3;
+
+    /** Sort sentinel for a train whose duration is unknown, so it ranks last rather than first. */
+    private static final int UNKNOWN_DURATION = Integer.MAX_VALUE;
 
     private final TravelRecommendationRepository recommendationRepository;
     private final InsightEventPublisher insightEventPublisher;
@@ -103,16 +110,61 @@ public class RecommendationServiceImpl implements RecommendationService {
         return results;
     }
 
+    /**
+     * Uses the model to score and explain candidates, but never to decide the final order.
+     * <p>
+     * Two guards, both required by the blueprint:
+     * <ol>
+     *   <li><b>Grounding.</b> Any recommendation whose train is not in the supplied candidate set is
+     *       discarded, so the model cannot introduce a train that the catalog never returned.</li>
+     *   <li><b>Deterministic ordering.</b> Surviving entries are re-sorted by the deterministic
+     *       comparator, so the displayed order never depends on model output ordering.</li>
+     * </ol>
+     */
     private List<RecommendationDto> aiRankedRecommendations(String userId, String origin, String destination,
                                                               String travelClass, List<CatalogServiceClient.TrainSearchResult> candidates) {
         try {
             RecommendationResponse aiResponse = aiOutputValidator.requireValid(aiChatService.generateStructured(
                     systemPrompt(), userPrompt(userId, origin, destination, travelClass, candidates), RecommendationResponse.class));
-            return aiResponse.recommendations().stream().map(this::mapToDto).toList();
+
+            List<RecommendationDto> grounded = aiResponse.recommendations().stream()
+                    .filter(rec -> isGroundedInCandidates(rec, candidates))
+                    .map(this::mapToDto)
+                    .collect(Collectors.toCollection(ArrayList::new));
+
+            if (grounded.isEmpty()) {
+                log.warn("AI returned no recommendations matching the catalog candidates; using deterministic ranking.");
+                return deterministicRecommendations(candidates, origin, destination);
+            }
+
+            // The model's ordering is discarded: ranking is a deterministic concern.
+            grounded.sort(deterministicOrder(candidates));
+            return grounded.stream().limit(MAX_RECOMMENDATIONS).toList();
         } catch (AiUnavailableException ex) {
             log.warn("Recommendation AI unavailable, falling back to catalog-ranked list: {}", ex.getMessage());
             return deterministicRecommendations(candidates, origin, destination);
+        } catch (RuntimeException ex) {
+            log.warn("Recommendation AI failed, falling back to catalog-ranked list: {}", ex.getMessage());
+            return deterministicRecommendations(candidates, origin, destination);
         }
+    }
+
+    /**
+     * A recommendation is grounded only when its trainId matches a candidate the catalog returned.
+     * Comparison is on trainId, the catalog's own identifier, so a hallucinated name or number
+     * cannot pass by coincidence.
+     */
+    private boolean isGroundedInCandidates(TrainRecommendation rec, List<CatalogServiceClient.TrainSearchResult> candidates) {
+        if (rec == null || rec.trainId() == null) {
+            return false;
+        }
+        boolean grounded = candidates.stream()
+                .anyMatch(c -> rec.trainId().equals(c.trainId()));
+        if (!grounded) {
+            log.warn("Discarding AI recommendation for train '{}' ({}): not present in catalog candidates.",
+                    rec.trainNumber(), rec.trainId());
+        }
+        return grounded;
     }
 
     private String systemPrompt() {
@@ -140,7 +192,11 @@ public class RecommendationServiceImpl implements RecommendationService {
                 userId != null ? userId : "guest-user", origin, destination, travelClass, candidateText);
     }
 
-    /** Deterministic ranking (by duration) used only when AI recommendations are disabled/unavailable. */
+    /**
+     * Deterministic ranking used whenever AI is disabled, unavailable, or produced nothing usable.
+     * Ordering is by shortest journey duration; the AI path applies the same comparator so a
+     * recommendation list is ordered identically regardless of whether the model contributed.
+     */
     private List<RecommendationDto> deterministicRecommendations(List<CatalogServiceClient.TrainSearchResult> candidates,
                                                                    String origin, String destination) {
         if (candidates.isEmpty()) {
@@ -148,11 +204,34 @@ public class RecommendationServiceImpl implements RecommendationService {
                     origin, destination, 0.0, "No catalog data is currently available for this route."));
         }
         List<CatalogServiceClient.TrainSearchResult> ranked = new ArrayList<>(candidates);
-        ranked.sort((a, b) -> Integer.compare(orZero(a.durationMinutes()), orZero(b.durationMinutes())));
-        return ranked.stream().limit(3).map(t -> new RecommendationDto(
+        ranked.sort(Comparator.comparingInt(t -> orZero(t.durationMinutes())));
+        return ranked.stream().limit(MAX_RECOMMENDATIONS).map(t -> new RecommendationDto(
                         t.trainId(), t.trainNumber(), t.trainName(), t.originStationCode(), t.destinationStationCode(),
                         0.7, "Rule-based ranking by shortest journey duration (AI unavailable)."))
                 .toList();
+    }
+
+    /**
+     * The single ordering rule for recommendation output: shortest journey duration first, then
+     * train number as a stable tie-break so equal durations never reorder between requests.
+     * <p>
+     * Duration is resolved from the candidate list rather than the DTO, because
+     * {@link RecommendationDto} carries no duration field and the model must not be able to
+     * influence ranking by reporting one.
+     */
+    private static Comparator<RecommendationDto> deterministicOrder(
+            List<CatalogServiceClient.TrainSearchResult> candidates) {
+        Map<String, Integer> durationByTrainId = candidates.stream()
+                .filter(c -> c.trainId() != null)
+                .collect(Collectors.toMap(
+                        CatalogServiceClient.TrainSearchResult::trainId,
+                        c -> orZero(c.durationMinutes()),
+                        (a, b) -> a));
+
+        return Comparator
+                .comparingInt((RecommendationDto dto) ->
+                        durationByTrainId.getOrDefault(dto.getTrainId(), UNKNOWN_DURATION))
+                .thenComparing(dto -> dto.getTrainNumber() == null ? "" : dto.getTrainNumber());
     }
 
     private RecommendationDto mapToDto(TrainRecommendation r) {

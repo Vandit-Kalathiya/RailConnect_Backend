@@ -111,6 +111,10 @@ railconnect:
       rag-enabled: ${AI_RAG_ENABLED:true}
       rag-reingest-on-startup: ${AI_RAG_REINGEST_ON_STARTUP:false}
       semantic-cache-enabled: ${AI_SEMANTIC_CACHE_ENABLED:true}
+    predictions:
+      # How long a live delay observation stays usable. Beyond this the forecast reports
+      # INSUFFICIENT_DATA rather than presenting a stale reading as current.
+      live-signal-freshness: ${AI_DELAY_SIGNAL_FRESHNESS:PT30M}
     clients:
       train-catalog-service-url: ${TRAIN_CATALOG_SERVICE_URL:http://localhost:4002}
       booking-service-url: ${BOOKING_SERVICE_URL:http://localhost:4003}

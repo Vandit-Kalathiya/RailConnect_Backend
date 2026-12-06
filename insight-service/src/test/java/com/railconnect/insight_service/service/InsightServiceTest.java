@@ -142,9 +142,12 @@ class InsightServiceTest {
     }
 
     @Test
-    void predictDelay_groundsPromptInLiveSignalAndUsesAiOutput() {
+    void predictDelay_usesModelWhenHistoricalTelemetryExists() {
+        // A model estimate is only acceptable when there is something real to reason from;
+        // with no signal AND no history the service reports insufficient data instead.
         when(operationalSignalService.latestDelay("12951")).thenReturn(Optional.empty());
-        when(influxTelemetryQueryService.describeRecentDelayTrend("12951")).thenReturn(Optional.empty());
+        when(influxTelemetryQueryService.describeRecentDelayTrend("12951"))
+                .thenReturn(Optional.of("Historically delayed ~5 minutes on this corridor."));
         when(aiChatService.generateStructured(anyString(), anyString(), eq(DelayPrediction.class)))
                 .thenReturn(new DelayPrediction(5, "LOW", 0.94, "High priority corridor."));
 
@@ -152,6 +155,20 @@ class InsightServiceTest {
 
         assertEquals("LOW", response.getDelayRisk());
         assertEquals(0.94, response.getOnTimeProbability());
+        assertEquals("MODEL_ASSISTED", response.getMethod());
+        assertEquals("AVAILABLE", response.getStatus());
+    }
+
+    @Test
+    void predictDelay_reportsInsufficientDataWhenNoSignalAndNoHistory() {
+        when(operationalSignalService.latestDelay("12951")).thenReturn(Optional.empty());
+        when(influxTelemetryQueryService.describeRecentDelayTrend("12951")).thenReturn(Optional.empty());
+
+        DelayPredictionResponse response = delayService.predictDelay("12951", "NDLS", "MMCT");
+
+        assertEquals("INSUFFICIENT_DATA", response.getStatus());
+        assertEquals(0, response.getEstimatedDelayMinutes());
+        assertEquals("UNKNOWN", response.getDelayRisk());
     }
 
     @Test
