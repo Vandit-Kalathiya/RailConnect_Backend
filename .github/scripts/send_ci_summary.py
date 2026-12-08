@@ -60,7 +60,7 @@ def collect_report() -> dict:
     elif all(r["result"] == "skipped" for r in rows):
         overall, badge_color, badge_bg, emoji = "SKIPPED (No Service Changes)", "#4b5563", "#f3f4f6", "⏭️"
     else:
-        overall, badge_color, badge_bg, emoji = "PASSED", "#16a34a", "#f0fdf4", "✅"
+        overall, badge_color, badge_bg, emoji = "SUCCEEDED", "#16a34a", "#f0fdf4", "✅"
 
     repo = os.environ.get("GITHUB_REPOSITORY", "")
     ref_name = os.environ.get("GITHUB_REF_NAME", "")
