@@ -62,6 +62,22 @@ class EngagementDelayScenarioIntegrationTest {
     @Autowired
     private RecommendationRepository recommendationRepository;
 
+    @Autowired
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
+
+    /**
+     * Starts each run from a clean inbox.
+     * <p>
+     * This test deliberately reuses fixed event ids ("evt-booking-1") to simulate one scenario. The
+     * durable inbox correctly treats a repeated event id as already processed, so without this the
+     * second run in the same JVM would skip the booking event and the scenario would never run. A
+     * real producer emits a fresh id per event, so this is a fixture concern, not a production one.
+     */
+    @org.junit.jupiter.api.BeforeEach
+    void clearInbox() {
+        jdbcTemplate.update("DELETE FROM processed_event");
+    }
+
     @Test
     void delayEventProducesApprovedRecommendation_forBookedUser() throws InterruptedException {
         String userId = "user-e2e-1";

@@ -84,6 +84,15 @@ public class DomainEventNormalizer implements ActivityNormalizer {
         if (!raw.isEnvelope()) {
             return Optional.empty();
         }
+
+        // Refuse an envelope this consumer cannot interpret rather than reading it as the current
+        // format: a newer producer may have changed field meaning, and a silently wrong projection
+        // is worse than an explicitly skipped event.
+        String declaredVersion = asString(raw.value().get("eventVersion"));
+        if (!EnvelopeSchemaVersion.isSupported(declaredVersion)) {
+            return Optional.empty();
+        }
+
         String eventType = raw.envelopeEventType();
         Map<String, Object> payload = raw.envelopePayload();
 

@@ -20,6 +20,16 @@ on:
         required: false
         default: false
         type: boolean
+    outputs:
+      test-count:
+        description: "Total tests executed for the service"
+        value: ${{ jobs.build-test-publish.outputs.test-count }}
+      image-tags:
+        description: "Computed Docker image tags"
+        value: ${{ jobs.build-test-publish.outputs.image-tags }}
+      short-sha:
+        description: "Short commit SHA"
+        value: ${{ jobs.build-test-publish.outputs.short-sha }}
     secrets:
       DOCKERHUB_USERNAME:
         required: false
@@ -30,6 +40,10 @@ jobs:
   build-test-publish:
     name: Build & Test (${{ inputs.service-name }})
     runs-on: ubuntu-latest
+    outputs:
+      test-count: ${{ steps.verify-tests.outputs.total }}
+      image-tags: ${{ steps.meta.outputs.tags }}
+      short-sha: ${{ steps.meta.outputs.short_sha }}
 
     steps:
       - name: Checkout Repository
@@ -45,8 +59,30 @@ jobs:
       - name: Build & Install Shared Library (railconnect-common)
         run: mvn -f railconnect-common/pom.xml clean install -DskipTests
 
-      - name: Compile & Test Service (${{ inputs.service-name }})
-        run: mvn -f ${{ inputs.service-path }}/pom.xml clean package
+      # Tests run as their own explicit step rather than being folded into `package`.
+      # When they are hidden inside package, a test failure surfaces as an opaque build error and
+      # the job summary cannot honestly say whether tests passed — it only knows the build stopped.
+      - name: Run Tests (${{ inputs.service-name }})
+        run: mvn -f ${{ inputs.service-path }}/pom.xml clean test
+
+      - name: Verify Tests Actually Ran
+        id: verify-tests
+        run: |
+          REPORT_DIR="${{ inputs.service-path }}/target/surefire-reports"
+          if [ ! -d "$REPORT_DIR" ]; then
+            echo "::error::No surefire reports found at $REPORT_DIR - the test step did not execute any tests."
+            exit 1
+          fi
+          TOTAL=$(grep -ho 'tests="[0-9]*"' "$REPORT_DIR"/*.xml 2>/dev/null | grep -o '[0-9]*' | paste -sd+ - | bc || echo 0)
+          echo "total=$TOTAL" >> $GITHUB_OUTPUT
+          echo "Executed $TOTAL tests for ${{ inputs.service-name }}."
+          if [ "$TOTAL" -eq 0 ]; then
+            echo "::error::${{ inputs.service-name }} reported zero tests. A module with no tests is a gate that cannot fail."
+            exit 1
+          fi
+
+      - name: Package (skip tests, already run above)
+        run: mvn -f ${{ inputs.service-path }}/pom.xml clean package -DskipTests
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
@@ -105,10 +141,20 @@ jobs:
           tags: ${{ steps.meta.outputs.tags }}
           provenance: true
 
+      # Runs last and reports what actually happened. The previous version hardcoded
+      # "Successfully Built & Tested" and ran before the push, so it asserted an outcome it had not
+      # verified and would have claimed success even on a partial failure.
       - name: Publish Job Summary
+        if: always()
         run: |
-          echo "### 🚀 Service Build Report: \`${{ inputs.service-name }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Status:** ✅ Successfully Built & Tested" >> $GITHUB_STEP_SUMMARY
-          echo "- **Commit:** \`${{ steps.meta.outputs.short_sha }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Pushed to Docker Hub:** \`${{ inputs.push-image }}\`" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tags:** \`${{ steps.meta.outputs.tags }}\`" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### Service Build Report: \`${{ inputs.service-name }}\`"
+            echo ""
+            echo "| Property | Value |"
+            echo "| :--- | :--- |"
+            echo "| Job status | \`${{ job.status }}\` |"
+            echo "| Commit | \`${{ steps.meta.outputs.short_sha }}\` |"
+            echo "| Tests | ran in an explicit step (see 'Run Tests') |"
+            echo "| Image pushed | \`${{ inputs.push-image }}\` |"
+            echo "| Tags | \`${{ steps.meta.outputs.tags }}\` |"
+          } >> $GITHUB_STEP_SUMMARY

@@ -1,0 +1,37 @@
+spring:
+  # Real PostgreSQL, with Flyway enabled, so the V5 migration and the native claim query are
+  # validated against the actual database engine rather than H2. H2 cannot be used here: the
+  # outbox relies on jsonb and on FOR UPDATE SKIP LOCKED, neither of which H2 supports faithfully.
+  datasource:
+    url: ${OUTBOX_TEST_DB_URL:jdbc:postgresql://localhost:5432/railconnect_insights}
+    username: ${OUTBOX_TEST_DB_USER:${DB_USERNAME:postgres}}
+    password: ${OUTBOX_TEST_DB_PASSWORD:${DB_PASSWORD:postgres}}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      # Flyway owns the schema; validate catches entity/schema drift.
+      ddl-auto: validate
+    properties:
+      hibernate:
+        dialect: org.hibernate.dialect.PostgreSQLDialect
+  flyway:
+    enabled: true
+    locations: classpath:db/migration
+    baseline-on-migrate: true
+  kafka:
+    listener:
+      auto-startup: false
+  ai:
+    google:
+      genai:
+        api-key: test-dummy-gemini-key
+    openai:
+      api-key: test-dummy-openai-key
+    vectorstore:
+      qdrant:
+        initialize-schema: false
+
+railconnect:
+  # The poller must not run during schema tests; they exercise the query directly.
+  outbox:
+    enabled: false

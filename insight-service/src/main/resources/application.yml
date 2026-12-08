@@ -97,6 +97,28 @@ spring:
           prefix: "insight:semantic-cache:"
 
 railconnect:
+  outbox:
+    # Transactional outbox: business state and the intent to publish commit together, and a
+    # background poller delivers with retries. Disable only for tests that do not want the poller.
+    enabled: ${OUTBOX_ENABLED:true}
+    poll-interval-ms: ${OUTBOX_POLL_INTERVAL_MS:2000}
+    batch-size: ${OUTBOX_BATCH_SIZE:50}
+    # A row leased longer than this is assumed abandoned (crashed poller) and is reclaimed.
+    lease-duration: ${OUTBOX_LEASE_DURATION:PT2M}
+    max-attempts: ${OUTBOX_MAX_ATTEMPTS:8}
+    initial-backoff: ${OUTBOX_INITIAL_BACKOFF:PT5S}
+    max-backoff: ${OUTBOX_MAX_BACKOFF:PT10M}
+    # How long to wait for the broker's acknowledgement before treating a send as failed.
+    ack-timeout-ms: ${OUTBOX_ACK_TIMEOUT_MS:10000}
+  inbox:
+    retention:
+      # The durable inbox grows one row per consumed event, so it is pruned on a schedule. The
+      # window must comfortably exceed any realistic redelivery/consumer-lag period: deleting a row
+      # too early would let an old event be reprocessed.
+      enabled: ${INBOX_RETENTION_ENABLED:true}
+      period: ${INBOX_RETENTION_PERIOD:P30D}
+      # Quoted: an unquoted cron value contains colons, which YAML reads as a mapping.
+      cron: "${INBOX_RETENTION_CRON:0 30 3 * * *}"
   kafka:
     consumer:
       # Bounded retry before a failing record is dead-lettered to insight.dlq. Unbounded retries

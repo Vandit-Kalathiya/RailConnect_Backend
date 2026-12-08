@@ -31,6 +31,7 @@ jobs:
       notification-service: ${{ steps.filter.outputs.notification-service }}
       feedback-service: ${{ steps.filter.outputs.feedback-service }}
       insight-service: ${{ steps.filter.outputs.insight-service }}
+      simulation-service: ${{ steps.filter.outputs.simulation-service }}
       is-release-or-main: ${{ github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v') }}
     steps:
       - name: Checkout Repository
@@ -66,6 +67,9 @@ jobs:
               - 'railconnect-common/**'
             insight-service:
               - 'insight-service/**'
+              - 'railconnect-common/**'
+            simulation-service:
+              - 'simulation-service/**'
               - 'railconnect-common/**'
 
   # =========================================================================
@@ -182,3 +186,90 @@ jobs:
     secrets:
       DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
       DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # Previously absent: simulation-service had no CI job at all, so its 95 tests never ran in the
+  # pipeline and a regression there could only be caught locally.
+  build-simulation-service:
+    name: Simulation Service
+    needs: detect-changes
+    if: ${{ needs.detect-changes.outputs.simulation-service == 'true' || startsWith(github.ref, 'refs/tags/v') }}
+    uses: ./.github/workflows/reusable-build-service.yml
+    with:
+      service-name: "simulation-service"
+      service-path: "simulation-service"
+      docker-repo: "railconnect-simulation-service"
+      push-image: ${{ needs.detect-changes.outputs.is-release-or-main == 'true' }}
+    secrets:
+      DOCKERHUB_USERNAME: ${{ secrets.DOCKERHUB_USERNAME }}
+      DOCKERHUB_TOKEN: ${{ secrets.DOCKERHUB_TOKEN }}
+
+  # =========================================================================
+  # Stage 3: Aggregate Pipeline Results & Send Notification Email
+  # =========================================================================
+  notify-ci-results:
+    name: Send CI Summary Email
+    needs:
+      - detect-changes
+      - build-api-gateway
+      - build-user-service
+      - build-train-catalog-service
+      - build-booking-service
+      - build-payment-service
+      - build-notification-service
+      - build-feedback-service
+      - build-insight-service
+      - build-simulation-service
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout CI Scripts
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: .github/scripts
+
+      - name: Publish Summary & Send CI Email
+        env:
+          MAIL_USERNAME: ${{ secrets.MAIL_USERNAME }}
+          MAIL_PASSWORD: ${{ secrets.MAIL_PASSWORD }}
+          DETECT_CHANGES_RESULT: ${{ needs.detect-changes.result }}
+          PUSH_IMAGE: ${{ needs.detect-changes.outputs.is-release-or-main }}
+          COMMIT_MESSAGE: ${{ github.event.head_commit.message || github.event.pull_request.title || 'N/A' }}
+          PR_NUMBER: ${{ github.event.pull_request.number || '' }}
+          PR_URL: ${{ github.event.pull_request.html_url || '' }}
+          API_GATEWAY_CHANGED: ${{ needs.detect-changes.outputs.api-gateway }}
+          API_GATEWAY_RESULT: ${{ needs.build-api-gateway.result }}
+          API_GATEWAY_TESTS: ${{ needs.build-api-gateway.outputs.test-count }}
+          API_GATEWAY_TAGS: ${{ needs.build-api-gateway.outputs.image-tags }}
+          USER_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.user-service }}
+          USER_SERVICE_RESULT: ${{ needs.build-user-service.result }}
+          USER_SERVICE_TESTS: ${{ needs.build-user-service.outputs.test-count }}
+          USER_SERVICE_TAGS: ${{ needs.build-user-service.outputs.image-tags }}
+          TRAIN_CATALOG_CHANGED: ${{ needs.detect-changes.outputs.train-catalog-service }}
+          TRAIN_CATALOG_RESULT: ${{ needs.build-train-catalog-service.result }}
+          TRAIN_CATALOG_TESTS: ${{ needs.build-train-catalog-service.outputs.test-count }}
+          TRAIN_CATALOG_TAGS: ${{ needs.build-train-catalog-service.outputs.image-tags }}
+          BOOKING_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.booking-service }}
+          BOOKING_SERVICE_RESULT: ${{ needs.build-booking-service.result }}
+          BOOKING_SERVICE_TESTS: ${{ needs.build-booking-service.outputs.test-count }}
+          BOOKING_SERVICE_TAGS: ${{ needs.build-booking-service.outputs.image-tags }}
+          PAYMENT_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.payment-service }}
+          PAYMENT_SERVICE_RESULT: ${{ needs.build-payment-service.result }}
+          PAYMENT_SERVICE_TESTS: ${{ needs.build-payment-service.outputs.test-count }}
+          PAYMENT_SERVICE_TAGS: ${{ needs.build-payment-service.outputs.image-tags }}
+          NOTIFICATION_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.notification-service }}
+          NOTIFICATION_SERVICE_RESULT: ${{ needs.build-notification-service.result }}
+          NOTIFICATION_SERVICE_TESTS: ${{ needs.build-notification-service.outputs.test-count }}
+          NOTIFICATION_SERVICE_TAGS: ${{ needs.build-notification-service.outputs.image-tags }}
+          FEEDBACK_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.feedback-service }}
+          FEEDBACK_SERVICE_RESULT: ${{ needs.build-feedback-service.result }}
+          FEEDBACK_SERVICE_TESTS: ${{ needs.build-feedback-service.outputs.test-count }}
+          FEEDBACK_SERVICE_TAGS: ${{ needs.build-feedback-service.outputs.image-tags }}
+          INSIGHT_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.insight-service }}
+          INSIGHT_SERVICE_RESULT: ${{ needs.build-insight-service.result }}
+          INSIGHT_SERVICE_TESTS: ${{ needs.build-insight-service.outputs.test-count }}
+          INSIGHT_SERVICE_TAGS: ${{ needs.build-insight-service.outputs.image-tags }}
+          SIMULATION_SERVICE_CHANGED: ${{ needs.detect-changes.outputs.simulation-service }}
+          SIMULATION_SERVICE_RESULT: ${{ needs.build-simulation-service.result }}
+          SIMULATION_SERVICE_TESTS: ${{ needs.build-simulation-service.outputs.test-count }}
+          SIMULATION_SERVICE_TAGS: ${{ needs.build-simulation-service.outputs.image-tags }}
+        run: python3 .github/scripts/send_ci_summary.py

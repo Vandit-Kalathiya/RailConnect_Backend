@@ -32,24 +32,51 @@ public class KafkaErrorHandlingConfig {
     public static final String INSIGHT_DLQ = KafkaTopics.INSIGHT_DLQ;
 
     /**
-     * Recovers a failed record by publishing it to the DLQ.
+     * Recovers a failed record by publishing it to the DLQ, and records the failure durably.
      * <p>
-     * The partitioner forces every failed record to the single {@code insight.dlq} topic rather than
-     * the default per-partition {@code <topic>-dlt} naming, so operators have one place to look.
+     * The database row matters: without it a poison event exists only inside the DLQ topic, which an
+     * operator cannot query from the application and will not notice. Recording it here means the
+     * failure is visible in the same place as every other operational signal.
      */
     @Bean
-    public DeadLetterPublishingRecoverer deadLetterPublishingRecoverer(KafkaTemplate<String, Object> kafkaTemplate) {
+    public DeadLetterPublishingRecoverer deadLetterPublishingRecoverer(
+            KafkaTemplate<String, Object> kafkaTemplate,
+            com.railconnect.insight_service.engagement.activity.ConsumedEventFailureRepository failureRepository) {
         DeadLetterPublishingRecoverer recoverer = new DeadLetterPublishingRecoverer(
                 kafkaTemplate,
                 (record, ex) -> {
                     log.error("Routing record from topic '{}' partition {} offset {} to '{}' after failure: {}",
                             record.topic(), record.partition(), record.offset(), INSIGHT_DLQ,
                             ex != null ? ex.getMessage() : "unknown");
+                    recordConsumedFailure(failureRepository, record, ex);
                     return new TopicPartition(INSIGHT_DLQ, 0);
                 });
         // Keep the original coordinates so a replay can be targeted and audited.
         recoverer.setAppendOriginalHeaders(true);
         return recoverer;
+    }
+
+    /**
+     * Persists the failure, never letting a recording problem mask the original one — the record is
+     * already being dead-lettered, and losing the audit row must not also fail the recovery.
+     */
+    private static void recordConsumedFailure(
+            com.railconnect.insight_service.engagement.activity.ConsumedEventFailureRepository repository,
+            org.apache.kafka.clients.consumer.ConsumerRecord<?, ?> record,
+            Exception ex) {
+        try {
+            String eventId = null;
+            Object value = record.value();
+            if (value instanceof java.util.Map<?, ?> map && map.get("eventId") != null) {
+                eventId = String.valueOf(map.get("eventId"));
+            }
+            repository.save(new com.railconnect.insight_service.engagement.activity.ConsumedEventFailureEntity(
+                    eventId, record.topic(), record.partition(), record.offset(),
+                    ex != null ? ex.getMessage() : "unknown", 0));
+        } catch (Exception recordEx) {
+            log.error("Could not record consumed-event failure for topic '{}' offset {}: {}",
+                    record.topic(), record.offset(), recordEx.getMessage(), recordEx);
+        }
     }
 
     /**

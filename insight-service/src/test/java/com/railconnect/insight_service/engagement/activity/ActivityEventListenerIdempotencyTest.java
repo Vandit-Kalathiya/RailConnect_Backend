@@ -16,6 +16,7 @@ import java.util.Optional;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doThrow;
 import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
@@ -41,7 +42,7 @@ class ActivityEventListenerIdempotencyTest {
     @Mock
     private ActivityPipeline pipeline;
     @Mock
-    private IdempotencyGuard idempotencyGuard;
+    private ProcessedEventInbox inbox;
     @Mock
     private EngagementMetrics metrics;
     @Mock
@@ -53,9 +54,9 @@ class ActivityEventListenerIdempotencyTest {
 
     @BeforeEach
     void setUp() {
-        listener = new ActivityEventListener(normalizer, pipeline, idempotencyGuard, metrics,
+        listener = new ActivityEventListener(normalizer, pipeline, inbox, metrics,
                 operationalSignalService, bookingJourneyTracker);
-        lenient().when(idempotencyGuard.isAlreadyProcessed(anyString())).thenReturn(false);
+        lenient().when(inbox.isAlreadyProcessed(anyString(), anyString())).thenReturn(false);
     }
 
     private ConsumerRecord<String, Map<String, Object>> record(String topic, String eventId) {
@@ -83,7 +84,7 @@ class ActivityEventListenerIdempotencyTest {
         assertThrows(IllegalStateException.class, () -> listener.onDomainEvent(rec),
                 "a processing failure must propagate so the container retries or dead-letters it");
 
-        verify(idempotencyGuard, never()).markProcessed(anyString());
+        verify(inbox, never()).markProcessed(anyString(), anyString(), any(), anyString(), any(), any());
         verify(metrics).recordIngestionFailure(KafkaTopics.BOOKING_EVENTS);
     }
 
@@ -106,12 +107,12 @@ class ActivityEventListenerIdempotencyTest {
         listener.onDomainEvent(record(KafkaTopics.BOOKING_EVENTS, "evt-2"));
 
         verify(pipeline).process(any());
-        verify(idempotencyGuard).markProcessed("evt-2");
+        verify(inbox).markProcessed(eq("evt-2"), anyString(), any(), anyString(), any(), any());
     }
 
     @Test
     void alreadyProcessedEventIsSkippedWithoutProcessing() {
-        when(idempotencyGuard.isAlreadyProcessed("evt-3")).thenReturn(true);
+        when(inbox.isAlreadyProcessed(eq("evt-3"), anyString())).thenReturn(true);
 
         listener.onDomainEvent(record(KafkaTopics.BOOKING_EVENTS, "evt-3"));
 
@@ -126,7 +127,7 @@ class ActivityEventListenerIdempotencyTest {
         listener.onDomainEvent(record(KafkaTopics.BOOKING_EVENTS, "evt-4"));
 
         verify(pipeline, never()).process(any());
-        verify(idempotencyGuard).markProcessed("evt-4");
+        verify(inbox).markProcessed(eq("evt-4"), anyString(), any(), anyString(), any(), any());
     }
 
     // ------------------------------------------------------------ feedback topic alignment
@@ -140,7 +141,7 @@ class ActivityEventListenerIdempotencyTest {
         // feedback-service publishes to feedback.events; before this fix the listener did not
         // subscribe to it at all, so review activity was silently never consumed.
         verify(pipeline).process(any());
-        verify(idempotencyGuard).markProcessed("evt-feedback-1");
+        verify(inbox).markProcessed(eq("evt-feedback-1"), anyString(), any(), anyString(), any(), any());
     }
 
     // ------------------------------------------------------------ idempotency key derivation
@@ -153,6 +154,6 @@ class ActivityEventListenerIdempotencyTest {
 
         listener.onDomainEvent(rec);
 
-        verify(idempotencyGuard).markProcessed(KafkaTopics.BOOKING_EVENTS + ":2:99");
+        verify(inbox).markProcessed(eq(KafkaTopics.BOOKING_EVENTS + ":2:99"), anyString(), any(), anyString(), any(), any());
     }
 }
