@@ -53,7 +53,10 @@ class OutboxSchemaIntegrationTest {
         List<String> tables = jdbcTemplate.queryForList(
                 "SELECT table_name FROM information_schema.tables "
                         + "WHERE table_schema = 'public' AND table_name IN "
-                        + "('outbox_event','event_failure','replay_job','processed_event','consumed_event_failure')",
+                        + "('outbox_event','event_failure','replay_job','processed_event',"
+                        + "'consumed_event_failure','station_facility','station_alias',"
+                        + "'journey_timeline_item','journey_timeline_cursor',"
+                        + "'disruption_case','impact_assessment','quarantined_signal')",
                 String.class);
 
         assertTrue(tables.contains("outbox_event"), "outbox_event must exist");
@@ -61,6 +64,186 @@ class OutboxSchemaIntegrationTest {
         assertTrue(tables.contains("replay_job"), "replay_job must exist");
         assertTrue(tables.contains("processed_event"), "processed_event must exist (V6)");
         assertTrue(tables.contains("consumed_event_failure"), "consumed_event_failure must exist (V6)");
+        assertTrue(tables.contains("station_facility"), "station_facility must exist (V7)");
+        assertTrue(tables.contains("station_alias"), "station_alias must exist (V7)");
+        assertTrue(tables.contains("journey_timeline_item"), "journey_timeline_item must exist (V8)");
+        assertTrue(tables.contains("journey_timeline_cursor"), "journey_timeline_cursor must exist (V8)");
+        assertTrue(tables.contains("disruption_case"), "disruption_case must exist (V9)");
+        assertTrue(tables.contains("impact_assessment"), "impact_assessment must exist (V9)");
+        assertTrue(tables.contains("quarantined_signal"), "quarantined_signal must exist (V9)");
+    }
+
+    @Test
+    void disruptionCaseHasTheExpectedColumns() {
+        List<Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'disruption_case'");
+        List<String> names = columns.stream().map(c -> String.valueOf(c.get("column_name"))).toList();
+
+        for (String expected : List.of("id", "source_event_id", "payload_hash", "observed_at",
+                "train_number", "journey_date", "case_type", "severity", "status", "delay_minutes",
+                "affected_from", "affected_to", "source", "source_as_of", "signal_version")) {
+            assertTrue(names.contains(expected), "disruption_case is missing column: " + expected);
+        }
+    }
+
+    @Test
+    void theDisruptionDedupeIndexRejectsTheSameObservationTwice() {
+        jdbcTemplate.update("DELETE FROM disruption_case WHERE source_event_id = 'dedupe-test'");
+        // A fixed observed_at is essential: CURRENT_TIMESTAMP differs by microseconds between the two
+        // inserts, so they would not be the same observation and the index would (correctly) allow both.
+        String insert = "INSERT INTO disruption_case (id, source_event_id, payload_hash, observed_at, "
+                + "train_number, case_type, severity, status, source, signal_version) "
+                + "VALUES (?, 'dedupe-test', 'hash-a', TIMESTAMP '2026-12-09 10:00:00', '12951', 'DELAY', "
+                + "'STANDARD', 'OPEN', 'test', 1)";
+        jdbcTemplate.update(insert, "dc-1");
+
+        // The same observation delivered twice must not raise two cases.
+        try {
+            jdbcTemplate.update(insert, "dc-2");
+            throw new AssertionError("expected the dedupe index to reject a duplicate observation");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM disruption_case WHERE source_event_id = 'dedupe-test'");
+        }
+    }
+
+    @Test
+    void theImpactLevelConstraintRejectsAnUnknownValue() {
+        jdbcTemplate.update("DELETE FROM disruption_case WHERE id = 'dc-impact-test'");
+        jdbcTemplate.update(
+                "INSERT INTO disruption_case (id, source_event_id, payload_hash, observed_at, train_number, "
+                        + "case_type, severity, status, source, signal_version) "
+                        + "VALUES ('dc-impact-test', 'e-impact', 'h', CURRENT_TIMESTAMP, '12951', 'DELAY', "
+                        + "'STANDARD', 'OPEN', 'test', 1)");
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO impact_assessment (id, case_id, impact, rule_version) "
+                            + "VALUES ('ia-bad', 'dc-impact-test', 'PROBABLY', 'test@1.0.0')");
+            throw new AssertionError("expected the impact CHECK constraint to reject 'PROBABLY'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM disruption_case WHERE id = 'dc-impact-test'");
+        }
+    }
+
+    @Test
+    void timelineItemHasTheExpectedColumns() {
+        List<Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'journey_timeline_item'");
+        List<String> names = columns.stream().map(c -> String.valueOf(c.get("column_name"))).toList();
+
+        for (String expected : List.of("id", "journey_id", "user_id", "milestone", "time_kind",
+                "occurred_at", "station_code", "platform", "description", "source", "source_as_of",
+                "aggregate_version", "created_at", "updated_at")) {
+            assertTrue(names.contains(expected), "journey_timeline_item is missing column: " + expected);
+        }
+    }
+
+    @Test
+    void theTimelineTimeKindConstraintRejectsAnUnknownValue() {
+        // The CHECK keeps a typo from creating an item whose kind no renderer understands — which
+        // would mean an estimate silently displayed as an actual.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO journey_timeline_item (id, journey_id, milestone, time_kind, occurred_at, source, aggregate_version) "
+                            + "VALUES ('test-bad-kind', 'j-x', 'DEPARTED', 'PROBABLY', CURRENT_TIMESTAMP, 'test', 1)");
+            throw new AssertionError("expected the time_kind CHECK constraint to reject 'PROBABLY'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM journey_timeline_item WHERE id = 'test-bad-kind'");
+        }
+    }
+
+    @Test
+    void oneTimelineRowPerJourneyAndMilestoneIsEnforced() {
+        jdbcTemplate.update("DELETE FROM journey_timeline_item WHERE journey_id = 'test-j-unique'");
+        jdbcTemplate.update(
+                "INSERT INTO journey_timeline_item (id, journey_id, milestone, time_kind, occurred_at, source, aggregate_version) "
+                        + "VALUES ('tl-1', 'test-j-unique', 'DEPARTED', 'ACTUAL', CURRENT_TIMESTAMP, 'test', 1)");
+
+        // A duplicate milestone row would show the user the same milestone twice.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO journey_timeline_item (id, journey_id, milestone, time_kind, occurred_at, source, aggregate_version) "
+                            + "VALUES ('tl-2', 'test-j-unique', 'DEPARTED', 'ACTUAL', CURRENT_TIMESTAMP, 'test', 2)");
+            throw new AssertionError("expected the unique index to reject a duplicate milestone row");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM journey_timeline_item WHERE journey_id = 'test-j-unique'");
+        }
+    }
+
+    @Test
+    void stationFacilityHasTheExpectedColumns() {
+        List<Map<String, Object>> columns = jdbcTemplate.queryForList(
+                "SELECT column_name FROM information_schema.columns WHERE table_name = 'station_facility'");
+        List<String> names = columns.stream().map(c -> String.valueOf(c.get("column_name"))).toList();
+
+        for (String expected : List.of("id", "station_code", "category", "status", "detail", "source",
+                "owner", "verified_at", "valid_from", "valid_to", "created_at", "updated_at")) {
+            assertTrue(names.contains(expected), "station_facility is missing column: " + expected);
+        }
+    }
+
+    @Test
+    void theFacilityStatusConstraintRejectsAnUnknownValue() {
+        // The CHECK constraint is what keeps a typo from creating a row whose status no reader
+        // recognises — which would silently become an untrustworthy "no data".
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO station_facility (id, station_code, category, status, source) "
+                            + "VALUES ('test-bad-facility', 'NDLS', 'LIFT', 'PROBABLY', 'test')");
+            throw new AssertionError("expected the status CHECK constraint to reject 'PROBABLY'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM station_facility WHERE id = 'test-bad-facility'");
+        }
+    }
+
+    @Test
+    void oneFacilityRowPerStationAndCategoryIsEnforced() {
+        jdbcTemplate.update("DELETE FROM station_facility WHERE station_code = 'TESTX'");
+        jdbcTemplate.update(
+                "INSERT INTO station_facility (id, station_code, category, status, source) "
+                        + "VALUES ('uniq-1', 'TESTX', 'LIFT', 'AVAILABLE', 'test')");
+
+        // A second row for the same (station, category) must be rejected: "current" has to be
+        // unambiguous, or a reader cannot tell which assertion to trust.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO station_facility (id, station_code, category, status, source) "
+                            + "VALUES ('uniq-2', 'TESTX', 'LIFT', 'UNAVAILABLE', 'test')");
+            throw new AssertionError("expected the unique index to reject a duplicate category row");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM station_facility WHERE station_code = 'TESTX'");
+        }
+    }
+
+    @Test
+    void stationAliasNormalisedFormIsUnique() {
+        jdbcTemplate.update("DELETE FROM station_alias WHERE station_code = 'TESTY'");
+        jdbcTemplate.update(
+                "INSERT INTO station_alias (id, alias, station_code, alias_normalized) "
+                        + "VALUES ('alias-1', 'Test Station', 'TESTY', 'teststation')");
+
+        // Two aliases normalising to the same key would make resolution ambiguous.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO station_alias (id, alias, station_code, alias_normalized) "
+                            + "VALUES ('alias-2', 'Test-Station', 'TESTY', 'teststation')");
+            throw new AssertionError("expected the unique index to reject a duplicate normalised alias");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM station_alias WHERE station_code = 'TESTY'");
+        }
     }
 
     @Test
