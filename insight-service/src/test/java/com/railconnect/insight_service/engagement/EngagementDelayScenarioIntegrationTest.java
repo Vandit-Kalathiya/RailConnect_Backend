@@ -65,6 +65,9 @@ class EngagementDelayScenarioIntegrationTest {
     @Autowired
     private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
 
+    @Autowired
+    private org.springframework.data.redis.core.StringRedisTemplate redisTemplate;
+
     /**
      * Starts each run from a clean inbox.
      * <p>
@@ -76,6 +79,28 @@ class EngagementDelayScenarioIntegrationTest {
     @org.junit.jupiter.api.BeforeEach
     void clearInbox() {
         jdbcTemplate.update("DELETE FROM processed_event");
+        seedUserPreferences();
+    }
+
+    /**
+     * Seeds the last-known-good preference cache for the scenario user.
+     * <p>
+     * {@code DeliveryGate} resolves preferences from user-service, then from this cache, and fails
+     * closed if neither is available. That ordering is deliberate: delivery must not proceed on an
+     * <em>assumed</em> opt-in, because a user who disabled notifications would then receive them
+     * anyway — precisely during the outage most likely to generate urgent traffic.
+     * <p>
+     * No user-service runs in this test, so without a cached entry the gate correctly suppresses
+     * everything. Seeding the cache reproduces what a real deployment has (the user's actual stored
+     * choice) rather than weakening the fail-closed behaviour to make the test pass.
+     */
+    private void seedUserPreferences() {
+        String userId = "user-e2e-1";
+        String json = """
+                {"recommendationsEnabled":true,"optedOutCategories":[],"preferredChannel":"IN_APP",\
+                "pushEnabled":true,"emailEnabled":true,"smsEnabled":false}""";
+        redisTemplate.opsForValue().set("engagement:user-prefs-cache:" + userId, json,
+                java.time.Duration.ofHours(6));
     }
 
     @Test

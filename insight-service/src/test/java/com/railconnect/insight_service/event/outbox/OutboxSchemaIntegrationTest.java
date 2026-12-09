@@ -56,7 +56,8 @@ class OutboxSchemaIntegrationTest {
                         + "('outbox_event','event_failure','replay_job','processed_event',"
                         + "'consumed_event_failure','station_facility','station_alias',"
                         + "'journey_timeline_item','journey_timeline_cursor',"
-                        + "'disruption_case','impact_assessment','quarantined_signal')",
+                        + "'disruption_case','impact_assessment','quarantined_signal',"
+                        + "'notification_preference','delivery_decision')",
                 String.class);
 
         assertTrue(tables.contains("outbox_event"), "outbox_event must exist");
@@ -71,6 +72,38 @@ class OutboxSchemaIntegrationTest {
         assertTrue(tables.contains("disruption_case"), "disruption_case must exist (V9)");
         assertTrue(tables.contains("impact_assessment"), "impact_assessment must exist (V9)");
         assertTrue(tables.contains("quarantined_signal"), "quarantined_signal must exist (V9)");
+        assertTrue(tables.contains("notification_preference"), "notification_preference must exist (V10)");
+        assertTrue(tables.contains("delivery_decision"), "delivery_decision must exist (V10)");
+    }
+
+    @Test
+    void theDeliveryDecisionOutcomeConstraintRejectsAnUnknownValue() {
+        // The CHECK keeps a typo from creating a decision whose outcome no reader recognises, which
+        // would make a suppressed notification indistinguishable from an approved one.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO delivery_decision (id, user_id, category, outcome, severity) "
+                            + "VALUES ('dd-bad', 'u1', 'DELAY_IMPACT', 'MAYBE', 'STANDARD')");
+            throw new AssertionError("expected the outcome CHECK constraint to reject 'MAYBE'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM delivery_decision WHERE id = 'dd-bad'");
+        }
+    }
+
+    @Test
+    void aSuppressionReasonCanBePersisted() {
+        // A suppressed decision must record why, so "why did this user not get this?" is answerable.
+        jdbcTemplate.update(
+                "INSERT INTO delivery_decision (id, user_id, category, outcome, suppression_reason, severity) "
+                        + "VALUES ('dd-1', 'u1', 'DELAY_IMPACT', 'SUPPRESSED', 'QUIET_HOURS', 'STANDARD')");
+
+        String reason = jdbcTemplate.queryForObject(
+                "SELECT suppression_reason FROM delivery_decision WHERE id = 'dd-1'", String.class);
+
+        assertEquals("QUIET_HOURS", reason);
+        jdbcTemplate.update("DELETE FROM delivery_decision WHERE id = 'dd-1'");
     }
 
     @Test

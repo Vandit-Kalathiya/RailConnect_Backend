@@ -66,16 +66,33 @@ public class DeliveryGate {
         return DeliveryDecision.approved(bestChannelFor(prefs));
     }
 
-    /** Fails closed except the documented TIME_SENSITIVE exemption using cached preferences (14, 46). */
+    /**
+     * Resolves the user's preferences, failing closed.
+     * <p>
+     * When user-service is unreachable the previous behaviour returned
+     * {@code allowAllDefault()} for TIME_SENSITIVE — i.e. it assumed consent for a user whose actual
+     * preference might be an explicit opt-out. A user who disabled email notifications would receive
+     * them anyway during exactly the outage most likely to generate urgent traffic.
+     * <p>
+     * The correct fallback is the last-known-good preference set, which records what the user actually
+     * chose. Only if that is also unavailable does this return null and fail closed: not sending an
+     * urgent notification is recoverable, sending one against an explicit opt-out is not.
+     */
     private NotificationPreferences resolvePreferences(String userId, Severity severity) {
         Optional<NotificationPreferences> live = userServiceClient.preferencesFor(userId);
         if (live.isPresent()) {
             return live.get();
         }
-        if (severity == Severity.TIME_SENSITIVE) {
-            return userServiceClient.cachedPreferencesFor(userId).orElseGet(NotificationPreferences::allowAllDefault);
+
+        // Last-known-good reflects a real user choice, so it is safe for any severity.
+        Optional<NotificationPreferences> cached = userServiceClient.cachedPreferencesFor(userId);
+        if (cached.isPresent()) {
+            return cached.get();
         }
-        return null; // fail closed for STANDARD/LOW_URGENCY
+
+        log.warn("No preferences available for user {} (severity {}); failing closed and suppressing delivery",
+                userId, severity);
+        return null; // fail closed: an assumed opt-in is not consent
     }
 
     private boolean isDuplicate(String userId, TriggerType category, String candidateType) {
