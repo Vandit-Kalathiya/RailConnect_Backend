@@ -1,5 +1,6 @@
 package com.railconnect.user_service.service;
 
+import com.railconnect.common.event.user.UserDeletedEvent;
 import com.railconnect.common.exception.DuplicateResourceException;
 import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.common.exception.ValidationException;
@@ -17,6 +18,8 @@ import org.springframework.cache.annotation.CacheEvict;
 import org.springframework.cache.annotation.Cacheable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 import java.time.Instant;
 import java.util.Collections;
@@ -136,7 +139,20 @@ public class UserServiceImpl implements UserService {
             }
         }
 
+        String email = user.getEmail();
         userRepository.deleteById(id);
+
+        UserDeletedEvent deletedEvent = new UserDeletedEvent(id, email, Instant.now());
+        if (TransactionSynchronizationManager.isSynchronizationActive()) {
+            TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+                @Override
+                public void afterCommit() {
+                    eventPublisher.publishUserDeleted(id, deletedEvent);
+                }
+            });
+        } else {
+            eventPublisher.publishUserDeleted(id, deletedEvent);
+        }
     }
 
     private UserDto mapToDto(User user) {

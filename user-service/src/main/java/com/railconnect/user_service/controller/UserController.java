@@ -1,5 +1,6 @@
 package com.railconnect.user_service.controller;
 
+import com.railconnect.common.annotation.RequireAuthenticated;
 import com.railconnect.common.constant.SecurityConstants;
 import com.railconnect.common.context.UserContext;
 import com.railconnect.common.dto.ApiResponse;
@@ -93,6 +94,7 @@ public class UserController {
     }
 
     @DeleteMapping("/{id}")
+    @RequireAuthenticated
     public ResponseEntity<ApiResponse<Void>> deleteUser(
             @PathVariable String id,
             @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {

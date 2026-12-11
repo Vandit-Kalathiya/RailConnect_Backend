@@ -129,6 +129,9 @@ railconnect:
       retry-max-ms: ${KAFKA_CONSUMER_RETRY_MAX_MS:5000}
 
   ai:
+    # Master kill switch for all model-backed AI. Off means no model is called, whatever the
+    # per-feature flags below say — the single lever for a provider-wide incident.
+    enabled: ${AI_ENABLED:true}
     providers:
       openai:
         enabled: ${OPENAI_ENABLED:true}

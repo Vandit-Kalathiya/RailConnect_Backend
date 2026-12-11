@@ -1,6 +1,7 @@
 package com.railconnect.insight_service.ai.rag;
 
 import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.ai.rag.registry.KnowledgeRegistryService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.ai.document.Document;
@@ -43,15 +44,18 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
     private final ObjectProvider<EmbeddingModel> embeddingModelProvider;
     private final ObjectProvider<StringRedisTemplate> redisTemplateProvider;
     private final AiProperties aiProperties;
+    private final KnowledgeRegistryService registryService;
 
     public KnowledgeBaseIngestionService(ObjectProvider<VectorStore> vectorStoreProvider,
                                          ObjectProvider<EmbeddingModel> embeddingModelProvider,
                                          ObjectProvider<StringRedisTemplate> redisTemplateProvider,
-                                         AiProperties aiProperties) {
+                                         AiProperties aiProperties,
+                                         KnowledgeRegistryService registryService) {
         this.vectorStoreProvider = vectorStoreProvider;
         this.embeddingModelProvider = embeddingModelProvider;
         this.redisTemplateProvider = redisTemplateProvider;
         this.aiProperties = aiProperties;
+        this.registryService = registryService;
     }
 
     @Override
@@ -112,8 +116,37 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
             Resource[] resources = new PathMatchingResourcePatternResolver().getResources(KNOWLEDGE_LOCATION_PATTERN);
             for (Resource resource : resources) {
                 List<Document> rawDocuments = new TextReader(resource).get();
-                List<Document> validDocuments = new ArrayList<>();
+                if (rawDocuments.isEmpty()) {
+                    continue;
+                }
 
+                // Hash the whole document so a change is detected without re-embedding unchanged
+                // content. This is what the old single boolean could not express: it recorded only
+                // that something had been ingested once, so an edited policy was never picked up.
+                String content = rawDocuments.stream()
+                        .map(d -> d.getText() != null ? d.getText() : "")
+                        .collect(java.util.stream.Collectors.joining("\n"));
+                String documentId = resource.getFilename() != null
+                        ? resource.getFilename().replaceAll("\\.md$", "")
+                        : "unknown";
+
+                KnowledgeRegistryService.IngestionDecision decision = registryService.register(
+                        documentId,
+                        "operations",
+                        KnowledgeVersions.CURRENT,
+                        content,
+                        "en",
+                        resource.getFilename(),
+                        null,
+                        null,
+                        null);
+
+                if (!decision.contentChanged()) {
+                    log.debug("Knowledge document '{}' is unchanged; skipping re-embedding", documentId);
+                    continue;
+                }
+
+                List<Document> validDocuments = new ArrayList<>();
                 for (Document doc : rawDocuments) {
                     String text = doc.getText() != null ? doc.getText().trim() : "";
                     if (text.isEmpty()) {
@@ -123,12 +156,20 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
                     Map<String, Object> metadata = new HashMap<>(doc.getMetadata());
                     metadata.put("source", resource.getFilename());
                     metadata.put("category", "RAILWAY_POLICY");
-                    String stableId = java.util.UUID.nameUUIDFromBytes(
-                            ("knowledge:" + resource.getFilename()).getBytes(java.nio.charset.StandardCharsets.UTF_8)
-                    ).toString();
+                    // Version and window travel with the chunk so a retrieval filter can exclude a
+                    // superseded policy without a join back to the registry.
+                    metadata.put("documentId", documentId);
+                    metadata.put("documentVersion", KnowledgeVersions.CURRENT);
+                    metadata.put("indexVersion", decision.indexVersion());
+                    metadata.put("language", "en");
+                    // The chunk id is stable per document+index version, so a re-ingest overwrites
+                    // the same vectors rather than accumulating duplicates.
+                    metadata.put("chunkId", KnowledgeRegistryService.chunkId(
+                            documentId, decision.indexVersion(), validDocuments.size()));
 
                     Document cleanDoc = Document.builder()
-                            .id(stableId)
+                            .id(KnowledgeRegistryService.chunkId(
+                                    documentId, decision.indexVersion(), validDocuments.size()))
                             .text(text)
                             .metadata(metadata)
                             .build();
@@ -138,7 +179,10 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
                 if (!validDocuments.isEmpty()) {
                     try {
                         vectorStore.add(validDocuments);
+                        registryService.recordChunks(documentId, decision.indexVersion(), validDocuments.size());
                         totalIngested += validDocuments.size();
+                        log.info("Ingested {} chunk(s) for knowledge document '{}' at index version {}",
+                                validDocuments.size(), documentId, decision.indexVersion());
                     } catch (Exception vsEx) {
                         log.warn("VectorStore insertion failed for {}: {}", resource.getFilename(), vsEx.getMessage());
                     }

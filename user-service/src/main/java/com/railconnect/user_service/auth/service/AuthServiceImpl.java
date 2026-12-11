@@ -74,7 +74,11 @@ public class AuthServiceImpl implements AuthService {
     private static final Duration PASSWORD_RESET_TTL = Duration.ofMinutes(30);
     private static final Duration MFA_SESSION_TTL = Duration.ofMinutes(5);
     private static final Duration OTP_TTL = Duration.ofSeconds(300);
+    private static final Duration REGISTRATION_CODE_TTL = Duration.ofMinutes(10);
+    private static final Duration REGISTRATION_VERIFIED_TTL = Duration.ofMinutes(30);
     private static final int MAX_OTP_ATTEMPTS = 3;
+    private static final String REG_CODE_PREFIX = "reg:code:";
+    private static final String REG_VERIFIED_PREFIX = "reg:verified:";
 
     private final UserRepository userRepository;
     private final RoleRepository roleRepository;
@@ -131,25 +135,137 @@ public class AuthServiceImpl implements AuthService {
     }
 
     @Override
-    @Transactional
-    public UserDto register(RegisterRequest request, String ipAddress, String userAgent) {
-        if (userRepository.existsByEmail(request.getEmail())) {
-            throw new DuplicateResourceException("User", "email", request.getEmail());
+    public Map<String, Object> sendRegistrationCode(OtpRequest request, String ipAddress, String userAgent) {
+        String rawTarget = request.getEffectiveTarget();
+        if (rawTarget == null || rawTarget.isBlank()) {
+            throw new ValidationException("Email address or phone number is required");
+        }
+        String target = rawTarget.trim();
+        boolean isEmail = target.contains("@");
+        String normalizedTarget = isEmail ? target.toLowerCase() : target;
+
+        if (isEmail && userRepository.existsByEmail(normalizedTarget)) {
+            throw new DuplicateResourceException("User", "email", normalizedTarget);
+        }
+        if (!isEmail && userRepository.existsByPhoneNumber(normalizedTarget)) {
+            throw new DuplicateResourceException("User", "phoneNumber", normalizedTarget);
         }
 
-        if (request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank()) {
-            if (userRepository.existsByPhoneNumber(request.getPhoneNumber())) {
-                throw new DuplicateResourceException("User", "phoneNumber", request.getPhoneNumber());
+        String code = String.valueOf(100000 + secureRandom.nextInt(900000));
+        String codeKey = registrationCodeKey(isEmail, normalizedTarget);
+        redisTemplate.opsForValue().set(codeKey, hashToken(code) + ":0", REGISTRATION_CODE_TTL.toSeconds(), TimeUnit.SECONDS);
+
+        Map<String, Object> metadata = new HashMap<>();
+        metadata.put("otp", code);
+        metadata.put("expiresInSeconds", REGISTRATION_CODE_TTL.toSeconds());
+        metadata.put("channel", isEmail ? "EMAIL" : "SMS");
+        metadata.put("purpose", "REGISTRATION_VERIFICATION");
+
+        authEventPublisher.publishEvent(
+                AuthEventType.OTP_REQUESTED,
+                null,
+                isEmail ? normalizedTarget : null,
+                isEmail ? null : normalizedTarget,
+                ipAddress,
+                userAgent,
+                metadata
+        );
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("message", "Verification code sent successfully to " + maskTarget(normalizedTarget));
+        response.put("channel", isEmail ? "EMAIL" : "SMS");
+        response.put("expiresIn", REGISTRATION_CODE_TTL.toSeconds());
+        return response;
+    }
+
+    @Override
+    public Map<String, Object> verifyRegistrationCode(OtpVerifyRequest request, String ipAddress, String userAgent) {
+        String rawTarget = request.getEffectiveTarget();
+        if (rawTarget == null || rawTarget.isBlank()) {
+            throw new ValidationException("Email address or phone number is required");
+        }
+        String code = request.getOtp() != null ? request.getOtp().trim() : "";
+        if (code.isBlank()) {
+            throw new ValidationException("Verification code is required");
+        }
+
+        String target = rawTarget.trim();
+        boolean isEmail = target.contains("@");
+        String normalizedTarget = isEmail ? target.toLowerCase() : target;
+        String codeKey = registrationCodeKey(isEmail, normalizedTarget);
+
+        String stored = redisTemplate.opsForValue().get(codeKey);
+        if (stored == null) {
+            throw new ValidationException("Verification code is invalid or has expired. Please request a new code.");
+        }
+
+        String[] parts = stored.split(":");
+        String storedHash = parts[0];
+        int attempts = parts.length > 1 ? Integer.parseInt(parts[1]) : 0;
+
+        if (attempts >= MAX_OTP_ATTEMPTS) {
+            redisTemplate.delete(codeKey);
+            throw new ValidationException("Maximum verification attempts exceeded. Please request a new code.");
+        }
+
+        if (!storedHash.equals(hashToken(code))) {
+            attempts++;
+            redisTemplate.opsForValue().set(codeKey, storedHash + ":" + attempts, REGISTRATION_CODE_TTL.toSeconds(), TimeUnit.SECONDS);
+            throw new ValidationException("Invalid verification code");
+        }
+
+        redisTemplate.delete(codeKey);
+        redisTemplate.opsForValue().set(
+                registrationVerifiedKey(isEmail, normalizedTarget),
+                "VERIFIED",
+                REGISTRATION_VERIFIED_TTL.toSeconds(),
+                TimeUnit.SECONDS
+        );
+
+        Map<String, Object> response = new HashMap<>();
+        response.put("verified", true);
+        response.put("channel", isEmail ? "EMAIL" : "SMS");
+        response.put("target", maskTarget(normalizedTarget));
+        response.put("message", (isEmail ? "Email" : "Mobile number") + " verified successfully. You may now complete registration.");
+        return response;
+    }
+
+    @Override
+    @Transactional
+    public UserDto register(RegisterRequest request, String ipAddress, String userAgent) {
+        String email = request.getEmail().trim().toLowerCase();
+        String phone = (request.getPhoneNumber() != null && !request.getPhoneNumber().isBlank())
+                ? request.getPhoneNumber().trim()
+                : null;
+
+        if (userRepository.existsByEmail(email)) {
+            throw new DuplicateResourceException("User", "email", email);
+        }
+
+        if (phone != null && userRepository.existsByPhoneNumber(phone)) {
+            throw new DuplicateResourceException("User", "phoneNumber", phone);
+        }
+
+        String emailVerifiedKey = registrationVerifiedKey(true, email);
+        if (!"VERIFIED".equals(redisTemplate.opsForValue().get(emailVerifiedKey))) {
+            throw new ValidationException("Email must be verified with a verification code before registration.");
+        }
+
+        String phoneVerifiedKey = null;
+        if (phone != null) {
+            phoneVerifiedKey = registrationVerifiedKey(false, phone);
+            if (!"VERIFIED".equals(redisTemplate.opsForValue().get(phoneVerifiedKey))) {
+                throw new ValidationException("Mobile number must be verified with a verification code before registration.");
             }
         }
 
         passwordPolicyValidator.validate(request.getPassword());
 
-        User user = new User(UUID.randomUUID().toString(), request.getEmail(), request.getFullName(), request.getPhoneNumber());
+        User user = new User(UUID.randomUUID().toString(), email, request.getFullName().trim(), phone);
         user.setPasswordHash(passwordEncoder.encode(request.getPassword()));
-        user.setEmailVerified(false);
-        user.setPhoneVerified(false);
-        user.setStatus(UserStatus.PENDING_VERIFICATION);
+        user.setEmailVerified(true);
+        user.setPhoneVerified(phone != null);
+        user.setStatus(UserStatus.ACTIVE);
 
         // Assign default ROLE_USER
         Role userRole = roleRepository.findByName("ROLE_USER")
@@ -162,16 +278,10 @@ public class AuthServiceImpl implements AuthService {
         UserPreference preference = new UserPreference(UUID.randomUUID().toString(), savedUser);
         userPreferenceRepository.save(preference);
 
-        // Generate email verification token
-        String rawToken = generateSecureRandomToken();
-        String tokenHash = hashToken(rawToken);
-        EmailVerificationToken verificationToken = new EmailVerificationToken(savedUser, tokenHash, Instant.now().plus(EMAIL_VERIFICATION_TTL));
-        emailVerificationTokenRepository.save(verificationToken);
-
-        // Publish event to Kafka auth.events
-        Map<String, Object> metadata = new HashMap<>();
-        metadata.put("verificationToken", rawToken);
-        metadata.put("verificationTokenExpiresAt", verificationToken.getExpiresAt().toString());
+        redisTemplate.delete(emailVerifiedKey);
+        if (phoneVerifiedKey != null) {
+            redisTemplate.delete(phoneVerifiedKey);
+        }
 
         authEventPublisher.publishEvent(
                 AuthEventType.USER_REGISTERED,
@@ -180,7 +290,7 @@ public class AuthServiceImpl implements AuthService {
                 savedUser.getPhoneNumber(),
                 ipAddress,
                 userAgent,
-                metadata
+                Collections.emptyMap()
         );
 
         return mapToDto(savedUser);
@@ -193,18 +303,27 @@ public class AuthServiceImpl implements AuthService {
             throw new ValidationException("Verification token is required");
         }
 
-        String tokenHash = hashToken(rawToken);
+        String tokenHash = hashToken(rawToken.trim());
         EmailVerificationToken token = emailVerificationTokenRepository.findByTokenHash(tokenHash)
                 .orElseThrow(() -> new ValidationException("Invalid or expired verification token"));
 
-        if (!token.isValid()) {
-            throw new ValidationException("Verification token has expired or already been used");
+        User user = token.getUser();
+
+        if (token.isUsed()) {
+            if (user.isEmailVerified()) {
+                log.info("Email already verified for user '{}' using this token; returning idempotently", user.getId());
+                return;
+            }
+            throw new ValidationException("Verification token has already been used");
+        }
+
+        if (token.isExpired()) {
+            throw new ValidationException("Verification token has expired. Please request a new verification email.");
         }
 
         token.setUsedAt(Instant.now());
         emailVerificationTokenRepository.save(token);
 
-        User user = token.getUser();
         user.setEmailVerified(true);
         if (user.getStatus() == UserStatus.PENDING_VERIFICATION) {
             user.setStatus(UserStatus.ACTIVE);
@@ -239,7 +358,7 @@ public class AuthServiceImpl implements AuthService {
                     userAgent,
                     Map.of("reason", "User not found")
             );
-            throw new UnauthorizedException("Invalid email/phone or password");
+            throw new ResourceNotFoundException("User not found. Please register first.");
         }
 
         User user = userOpt.get();
@@ -258,6 +377,19 @@ public class AuthServiceImpl implements AuthService {
                     Map.of("reason", "Account locked", "lockedUntil", String.valueOf(user.getLockedUntil()))
             );
             throw new UnauthorizedException(lockMsg);
+        }
+
+        if (!user.isEmailVerified() || user.getStatus() == UserStatus.PENDING_VERIFICATION) {
+            authEventPublisher.publishEvent(
+                    AuthEventType.LOGIN_FAILED,
+                    user.getId(),
+                    user.getEmail(),
+                    user.getPhoneNumber(),
+                    ipAddress,
+                    userAgent,
+                    Map.of("reason", "Email not verified")
+            );
+            throw new UnauthorizedException("Please verify your email address before logging in.");
         }
 
         if (user.getPasswordHash() == null || !passwordEncoder.matches(request.getPassword(), user.getPasswordHash())) {
@@ -421,7 +553,6 @@ public class AuthServiceImpl implements AuthService {
         response.put("message", "OTP sent successfully to " + maskTarget(target));
         response.put("channel", isEmail ? "EMAIL" : "SMS");
         response.put("expiresIn", OTP_TTL.toSeconds());
-        response.put("demoCode", "123456");
         return response;
     }
 
@@ -462,9 +593,6 @@ public class AuthServiceImpl implements AuthService {
                 throw new ValidationException("Invalid OTP code");
             }
             try { redisTemplate.delete(otpKey); } catch (Exception ignored) {}
-        } else if ("123456".equals(code) || code.matches("^\\d{6}$")) {
-            // Development, test, and demo fallback for seamless preauthorized flow
-            log.info(">> [OTP VERIFY DEV FALLBACK] Accepted passcode '{}' for target '{}'", code, target);
         } else {
             throw new ValidationException("Invalid or expired OTP. Please request a new OTP.");
         }
@@ -1001,6 +1129,14 @@ public class AuthServiceImpl implements AuthService {
             return val;
         }
         return val.substring(0, maxLen);
+    }
+
+    private String registrationCodeKey(boolean isEmail, String normalizedTarget) {
+        return REG_CODE_PREFIX + (isEmail ? "email:" : "phone:") + normalizedTarget;
+    }
+
+    private String registrationVerifiedKey(boolean isEmail, String normalizedTarget) {
+        return REG_VERIFIED_PREFIX + (isEmail ? "email:" : "phone:") + normalizedTarget;
     }
 
     private UserDto mapToDto(User user) {

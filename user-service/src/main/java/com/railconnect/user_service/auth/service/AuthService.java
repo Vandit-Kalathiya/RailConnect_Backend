@@ -21,6 +21,10 @@ import java.util.Map;
 
 public interface AuthService {
 
+    Map<String, Object> sendRegistrationCode(OtpRequest request, String ipAddress, String userAgent);
+
+    Map<String, Object> verifyRegistrationCode(OtpVerifyRequest request, String ipAddress, String userAgent);
+
     UserDto register(RegisterRequest request, String ipAddress, String userAgent);
 
     void verifyEmail(String token, String ipAddress, String userAgent);

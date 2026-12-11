@@ -58,8 +58,11 @@ public class AiToolPolicy {
      * The tool methods actually declared on {@link RailwayTools}. Kept explicit so a rename in the
      * tool class is caught by {@link #validateAgainstRegisteredTools()} rather than silently
      * turning an allowlist entry into a no-op.
+     * <p>
+     * Public so the workflow registry can validate its own allowlists against the same list, rather
+     * than maintaining a second definition of "the known tools" that could drift from this one.
      */
-    static Set<String> registeredToolNames() {
+    public static Set<String> registeredToolNames() {
         return Set.of("searchTrainSchedules", "checkSeatAvailability", "checkPnrStatus", "getStationDetails");
     }
 

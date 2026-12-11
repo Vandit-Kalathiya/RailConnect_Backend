@@ -116,6 +116,14 @@ public class GatewayRoutesConfig {
                         .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
                         .uri(insightServiceUrl))
 
+                // Owner-scoped passenger preferences: notification topics/channels/quiet hours and
+                // the accessibility profile. These live in insight-service and are reached by the
+                // authenticated caller's own id, never by a user id in the path.
+                .route("insight-preferences-route", r -> r
+                        .path("/api/v1/me/**")
+                        .filters(f -> f.filter(authenticationFilter.apply(new AuthenticationFilter.Config())))
+                        .uri(insightServiceUrl))
+
                 // Simulation Service - Operations & Passenger Experience
                 .route("simulation-service-route", r -> r
                         .path("/api/v1/simulations/**", "/api/v1/simulation/**", "/api/v1/dispatch/**",

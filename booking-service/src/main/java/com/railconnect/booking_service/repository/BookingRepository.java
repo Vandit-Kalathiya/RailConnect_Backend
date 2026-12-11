@@ -4,6 +4,7 @@ import com.railconnect.booking_service.entity.Booking;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.stereotype.Repository;
@@ -20,5 +21,9 @@ public interface BookingRepository extends JpaRepository<Booking, String> {
 
     @Query("SELECT b FROM Booking b WHERE b.status = 'CONFIRMED' AND (b.travelDate = :today OR b.travelDate = :tomorrow) AND (b.departureAlertSent IS NULL OR b.departureAlertSent = false)")
     List<Booking> findUpcomingConfirmedBookingsForAlert(@Param("today") LocalDate today, @Param("tomorrow") LocalDate tomorrow);
+
+    @Modifying
+    @Query("DELETE FROM Booking b WHERE b.userId = :userId")
+    int deleteAllByUserId(@Param("userId") String userId);
 }
 

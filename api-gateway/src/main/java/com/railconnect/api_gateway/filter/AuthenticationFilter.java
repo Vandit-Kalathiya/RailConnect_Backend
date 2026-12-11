@@ -125,6 +125,7 @@ public class AuthenticationFilter extends AbstractGatewayFilterFactory<Authentic
         // Unauthenticated Public Auth & System Health endpoints
         if (path.equals("/api/v1/auth/login")
                 || path.equals("/api/v1/auth/register")
+                || path.startsWith("/api/v1/auth/register/")
                 || path.equals("/api/v1/auth/verify-email")
                 || path.equals("/api/v1/auth/refresh")
                 || path.startsWith("/api/v1/auth/otp")

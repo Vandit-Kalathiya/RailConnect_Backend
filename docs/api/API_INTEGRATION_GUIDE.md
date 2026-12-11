@@ -159,6 +159,60 @@ Every JSON response follows the standardized envelope:
 - `GET /api/v1/ai/analytics/dashboard` — Macro railway network analytics & operational KPIs
 - `GET /api/v1/ai/analytics/insights` — Executive AI operational summary & actionable recommendations
 
+#### Station Intelligence (`/api/v1/ai/stations`)
+
+Public reads; writes require `ROLE_ADMIN` or `ROLE_OPERATOR`.
+
+- `GET /api/v1/ai/stations/{code}/intelligence` — Canonical identity, facilities with trust state, alerts
+- `GET /api/v1/ai/stations/{code}/facilities` — Facilities only, one entry per category
+- `GET /api/v1/ai/stations/{code}/alerts` — Live alerts, with `alertsAvailable`
+- `POST /api/v1/ai/stations/{code}/facilities` — Record a facility fact (requires a `source`)
+- `POST /api/v1/ai/stations/aliases` — Register an alias resolving to a canonical code
+
+`facilities` returns **every** category, with `status` of `AVAILABLE`, `UNAVAILABLE`, `UNKNOWN` or
+`STALE`. `UNKNOWN` means no registry entry exists; it is never rendered as "the station has no lift".
+
+> Note the `/ai/` prefix: `/api/v1/stations/**` routes to train-catalog-service, so station
+> intelligence lives under the insight-service prefix to avoid being shadowed.
+
+#### Journeys, Timeline & Alternatives (`/api/v1/ai/journeys`)
+
+All endpoints require authentication and are owner-scoped from `X-User-Id`; no user id is accepted
+as a parameter.
+
+- `GET /api/v1/ai/journeys` — The caller's journeys, or a structured ambiguity listing
+- `GET /api/v1/ai/journeys/{journeyId}/context` — Assembled journey facts, each with `source` and `sourceAsOf`
+- `GET /api/v1/ai/journeys/{journeyId}/timeline` — Ordered milestones; `?sinceVersion=` for incremental polling
+- `POST /api/v1/ai/journeys/{journeyId}/timeline/rebuild` — Reset the projection so it repopulates from source
+- `GET /api/v1/ai/journeys/alternatives` — Ranked alternatives (`origin`, `destination`, `travelDate`, optional `travelClass`, `excludeTrain`, `originalArrival`)
+- `GET /api/v1/ai/journeys/rebooking-handoff` — Deep link into the booking flow (`trainNumber`, `travelDate`, optional `travelClass`, `origin`, `destination`)
+
+A journey not owned by the caller returns **404, not 403** — "forbidden" would confirm the booking
+exists. `journeyId` is absent from the context payload by design; PNR and fare are never included.
+
+`alternatives` returns `503` when the catalog is unreachable, which is distinct from `available: true`
+with an empty list ("there are none"). Every option carries `sourceAsOf` and `expiresAt`; `fare` is
+`null` because the catalog's availability payload does not include one.
+
+`rebooking-handoff` returns mode `OFFICIAL_HANDOFF`. The platform does **not** modify an existing
+booking: booking-service exposes no exchange operation, so the link opens the standard flow with the
+verified train, date and class pre-filled.
+
+#### Notification & Accessibility Preferences
+
+Owner-scoped; there is deliberately **no user id in the path**.
+
+- `GET /api/v1/me/notification-preferences` — The caller's preferences
+- `PUT /api/v1/me/notification-preferences` — Replace them (topics, channels, quiet hours with IANA zone)
+- `GET /api/v1/me/accessibility` — The caller's accessibility profile
+- `PUT /api/v1/me/accessibility` — Create or replace it
+- `DELETE /api/v1/me/accessibility` — Delete it (a real delete, not a soft flag)
+- `GET /api/v1/me/accessibility/evaluate?station=` — Evaluate stated needs against stations
+
+Accessibility needs are nullable: `null` means "not stated", which is deliberately different from
+`false`. Evaluation returns `PASS`, `FAIL` or `UNKNOWN`; **`UNKNOWN` is treated as a failure**, so an
+unverified route is withheld rather than recommended.
+
 ### 9. Real-Time Operations & Simulation Service
 - `POST /api/v1/simulations` — Create simulation scenario
 - `POST /api/v1/simulations/{id}/generate` — Generate rolling timetable & seat inventory

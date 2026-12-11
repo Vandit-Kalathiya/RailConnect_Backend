@@ -98,4 +98,14 @@ class UserServiceTest {
         assertNotNull(updated);
         verify(eventPublisher, times(1)).publishUserUpdated(eq("user-123"), any());
     }
+
+    @Test
+    void testDeleteUserDeletesAndPublishesUserDeletedEvent() {
+        when(userRepository.findById("user-123")).thenReturn(Optional.of(sampleUser));
+
+        userService.deleteUser("user-123");
+
+        verify(userRepository, times(1)).deleteById("user-123");
+        verify(eventPublisher, times(1)).publishUserDeleted(eq("user-123"), any());
+    }
 }

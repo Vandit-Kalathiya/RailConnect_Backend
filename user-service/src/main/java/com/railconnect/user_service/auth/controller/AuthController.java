@@ -45,6 +45,28 @@ public class AuthController {
 
     private final AuthService authService;
 
+    @PostMapping("/register/send-code")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> sendRegistrationCode(
+            @Valid @RequestBody OtpRequest request,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
+            HttpServletRequest httpRequest) {
+        String ipAddress = extractClientIp(httpRequest);
+        String userAgent = httpRequest.getHeader("User-Agent");
+        Map<String, Object> response = authService.sendRegistrationCode(request, ipAddress, userAgent);
+        return ResponseEntity.ok(ApiResponse.success(response, "Verification code sent successfully", correlationId));
+    }
+
+    @PostMapping("/register/verify-code")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> verifyRegistrationCode(
+            @Valid @RequestBody OtpVerifyRequest request,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId,
+            HttpServletRequest httpRequest) {
+        String ipAddress = extractClientIp(httpRequest);
+        String userAgent = httpRequest.getHeader("User-Agent");
+        Map<String, Object> response = authService.verifyRegistrationCode(request, ipAddress, userAgent);
+        return ResponseEntity.ok(ApiResponse.success(response, "Verification successful", correlationId));
+    }
+
     @PostMapping("/register")
     public ResponseEntity<ApiResponse<UserDto>> register(
             @Valid @RequestBody RegisterRequest request,
@@ -54,7 +76,7 @@ public class AuthController {
         String userAgent = httpRequest.getHeader("User-Agent");
         UserDto userDto = authService.register(request, ipAddress, userAgent);
         return ResponseEntity.status(HttpStatus.CREATED)
-                .body(ApiResponse.success(userDto, "Registration successful. Please check your email to verify your account.", correlationId));
+                .body(ApiResponse.success(userDto, "Registration successful. Your account is verified and active.", correlationId));
     }
 
     @GetMapping("/verify-email")

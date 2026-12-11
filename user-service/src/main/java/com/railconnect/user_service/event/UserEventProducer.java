@@ -1,5 +1,6 @@
 package com.railconnect.user_service.event;
 
+import com.railconnect.common.constant.KafkaTopics;
 import com.railconnect.common.context.CorrelationContext;
 import com.railconnect.common.event.EventEnvelope;
 import org.slf4j.Logger;
@@ -11,7 +12,7 @@ import org.springframework.stereotype.Component;
 public class UserEventProducer implements UserEventPublisher {
 
     private static final Logger log = LoggerFactory.getLogger(UserEventProducer.class);
-    private static final String USER_EVENTS_TOPIC = "user.events";
+    private static final String USER_EVENTS_TOPIC = KafkaTopics.USER_EVENTS;
     private static final String SOURCE = "user-service";
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
@@ -38,6 +39,11 @@ public class UserEventProducer implements UserEventPublisher {
     @Override
     public void publishPreferenceUpdated(String userId, Object payload) {
         publish("PreferenceUpdated", userId, payload);
+    }
+
+    @Override
+    public void publishUserDeleted(String userId, Object payload) {
+        publish("UserDeleted", userId, payload);
     }
 
     private void publish(String eventType, String aggregateId, Object payload) {

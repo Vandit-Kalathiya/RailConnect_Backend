@@ -349,6 +349,34 @@ Database: `railconnect_insights` (Flyway baseline-on-migrate enabled):
   * `tracked_bookings`: Tracks confirmed tickets to power the `PostJourneyReviewTrigger` without fabricating events.
 * [`V4__spring_ai_chat_memory.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V4__spring_ai_chat_memory.sql):
   * `spring_ai_chat_memory`: Standard Spring AI JDBC chat memory table (`conversation_id`, `content`, `type`, `timestamp`, `sequence_id`).
+  * [`V5__outbox_and_inbox.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V5__outbox_and_inbox.sql):
+    * `outbox_event`: Transactional outbox (`status`, `attempts`, `next_attempt_at`, `lease_owner`, `lease_expires_at`) — the write and the intent to publish commit together.
+    * `event_failure`, `replay_job`: Failed-delivery records and replay bookkeeping.
+  * [`V6__processed_event_inbox.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V6__processed_event_inbox.sql):
+    * `processed_event`: Durable inbox keyed on `event_id`, so a redelivered event is not applied twice.
+    * `consumed_event_failure`: Consumer-side failures, distinct from producer-side ones.
+  * [`V7__station_intelligence.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V7__station_intelligence.sql):
+    * `station_facility`: Verified facility facts (`status` CHECK, one current row per station+category, `source`, `verifiedAt`, validity window).
+    * `station_alias`: Alternative station names with a unique normalised form.
+  * [`V8__journey_timeline_projection.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V8__journey_timeline_projection.sql):
+    * `journey_timeline_item`: Rebuildable milestone projection (`time_kind` CHECK, `aggregate_version`, one row per journey+milestone).
+    * `journey_timeline_cursor`: The applied version, so out-of-order events are rejected by comparing one number.
+  * [`V9__disruption_cases.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V9__disruption_cases.sql):
+    * `disruption_case`: Versioned operational case, deduplicated on `(source_event_id, payload_hash, observed_at)`.
+    * `impact_assessment`: Per-booking assessment with `rule_version`, `evidence_refs` and `source_freshness`.
+    * `quarantined_signal`: Uninterpretable signals, kept so a malformed producer is discoverable.
+  * [`V10__notification_preferences.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V10__notification_preferences.sql):
+    * `notification_preference`: Topics, channels, quiet hours as local wall-clock + IANA zone, consent version.
+    * `delivery_decision`: Why each message was sent or suppressed (`outcome` CHECK, `suppression_reason`).
+  * [`V11__rag_knowledge_registry.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V11__rag_knowledge_registry.sql):
+    * `knowledge_document`: SHA-256 `content_hash`, version, effective window, `review_due_at`, `status` CHECK, monotonic `index_version`.
+    * `knowledge_chunk`: Per-chunk rows so superseded chunks are deleted by id rather than left retrievable.
+  * [`V12__workflow_executions.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V12__workflow_executions.sql):
+    * `workflow_execution`: Each run with the bounds it ran under (`status` CHECK, `abort_reason`).
+    * `workflow_step`: Per-step outcomes, with `side_effecting` recorded so a non-idempotent step is never replayed.
+  * [`V13__accessibility_profiles.sql`](file:///d:/VK18/My%20Projects/RailConnect/backend/insight-service/src/main/resources/db/migration/V13__accessibility_profiles.sql):
+    * `accessibility_profile`: Nullable needs (unstated is not "not required"), consent + consent version.
+    * `station_accessibility_attribute`: `availability` CHECK restricted to `PRESENT`/`ABSENT` — unknown is the **absence** of a row.
 
 ---
 
@@ -367,6 +395,7 @@ Configured in [`application.yml`](file:///d:/VK18/My%20Projects/RailConnect/back
 | `spring.ai.vectorstore.qdrant.host` | `QDRANT_HOST` | `localhost` | Qdrant gRPC host |
 | `spring.ai.vectorstore.qdrant.port` | `QDRANT_GRPC_PORT` | `6334` | Qdrant gRPC port |
 | `spring.ai.vectorstore.qdrant.collection-name` | `INSIGHT_QDRANT_COLLECTION`| `insight_knowledge_base` | Vector collection name |
+| `railconnect.ai.enabled` | `AI_ENABLED` | `true` | **Master kill switch for all model-backed AI.** Off means no model is called, whatever the per-feature flags say. Does not gate deterministic logic (ranking, eligibility, safety validation), which must keep working when the model is unavailable |
 | `railconnect.ai.providers.openai.enabled` | `OPENAI_ENABLED` | `true` | Enables/disables OpenAI provider |
 | `railconnect.ai.providers.gemini.enabled` | `GEMINI_ENABLED` | `true` | Enables/disables Gemini provider |
 | `railconnect.ai.features.concierge-enabled` | `AI_CONCIERGE_ENABLED` | `true` | Feature flag for AI Concierge |

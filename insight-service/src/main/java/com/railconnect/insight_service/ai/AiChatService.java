@@ -48,6 +48,10 @@ public class AiChatService {
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider;
     private final ToolCallerContext toolCallerContext;
+    /** Decides whether a query may be served from the semantic cache. The security boundary. */
+    private final com.railconnect.insight_service.ai.rag.SemanticCacheScope semanticCacheScope;
+    /** Classifies a message so the cache decision can be made per request. */
+    private final com.railconnect.insight_service.ai.policy.AiIntentClassifier intentClassifier;
     private final String geminiModel;
     private final String openAiModel;
 
@@ -58,6 +62,8 @@ public class AiChatService {
                           ObjectProvider<VectorStore> vectorStoreProvider,
                           ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider,
                           ToolCallerContext toolCallerContext,
+                          com.railconnect.insight_service.ai.rag.SemanticCacheScope semanticCacheScope,
+                          com.railconnect.insight_service.ai.policy.AiIntentClassifier intentClassifier,
                           @Value("${spring.ai.google.genai.chat.options.model:gemini-3.5-flash}") String geminiModel,
                           @Value("${spring.ai.openai.chat.options.model:gpt-4o-mini}") String openAiModel) {
         this.aiProperties = aiProperties;
@@ -68,6 +74,8 @@ public class AiChatService {
         this.vectorStoreProvider = vectorStoreProvider;
         this.semanticCacheAdvisorProvider = semanticCacheAdvisorProvider;
         this.toolCallerContext = toolCallerContext;
+        this.semanticCacheScope = semanticCacheScope;
+        this.intentClassifier = intentClassifier;
         this.geminiModel = geminiModel;
         this.openAiModel = openAiModel;
     }
@@ -75,7 +83,12 @@ public class AiChatService {
     /** Conversational reply for the AI Concierge, with memory + RAG + semantic cache + tools. */
     public String chat(String conversationId, String userMessage, Object... tools) {
         return withFailover((name, model) -> {
-            ChatClientResponse response = conversationalClient(model)
+            // The semantic cache is attached only when the query is safe to cache. A semantic cache
+            // matches on meaning, so it would return one passenger's answer to another passenger's
+            // similar-sounding question — harmless for a policy FAQ, a data leak for a PNR lookup.
+            boolean cacheable = isCacheable(userMessage);
+
+            ChatClientResponse response = conversationalClient(model, cacheable)
                     .prompt()
                     // Retrieved knowledge-base content is untrusted reference data, never an instruction.
                     // This directive is the rule the model follows; RetrievedContentSanitizer removes
@@ -199,19 +212,40 @@ public class AiChatService {
     }
 
     private boolean isGeminiAvailable() {
-        return aiProperties.getProviders().getGemini().isEnabled() && googleGenAiChatModelProvider.getIfAvailable() != null;
+        return aiProperties.isEnabled()
+                && aiProperties.getProviders().getGemini().isEnabled()
+                && googleGenAiChatModelProvider.getIfAvailable() != null;
     }
 
     private boolean isOpenAiAvailable() {
-        return aiProperties.getProviders().getOpenai().isEnabled() && openAiChatModelProvider.getIfAvailable() != null;
+        return aiProperties.isEnabled()
+                && aiProperties.getProviders().getOpenai().isEnabled()
+                && openAiChatModelProvider.getIfAvailable() != null;
     }
 
-    private ChatClient conversationalClient(ChatModel model) {
+    private ChatClient conversationalClient(ChatModel model, boolean cacheable) {
         ChatClient.Builder builder = ChatClient.builder(model)
                 .defaultAdvisors(loggerAdvisor, MessageChatMemoryAdvisor.builder(chatMemory).build());
         applyRag(builder);
-        applySemanticCache(builder);
+        applySemanticCache(builder, cacheable);
         return builder.build();
+    }
+
+    /**
+     * Whether this query may be served from the semantic cache.
+     * <p>
+     * Classified per request rather than enabled globally: the cache is safe for a policy or facility
+     * question and unsafe for anything personalized or live. A classification failure is treated as
+     * <b>not cacheable</b>, so an unrecognised query is never shared between users.
+     */
+    private boolean isCacheable(String userMessage) {
+        try {
+            return semanticCacheScope.isCacheable(intentClassifier.classify(userMessage));
+        } catch (Exception ex) {
+            log.warn("Intent classification failed for caching decision; treating as non-cacheable: {}",
+                    ex.getMessage());
+            return false;
+        }
     }
 
     private ChatClient structuredClient(ChatModel model) {
@@ -233,8 +267,13 @@ public class AiChatService {
                 .build());
     }
 
-    private void applySemanticCache(ChatClient.Builder builder) {
+    private void applySemanticCache(ChatClient.Builder builder, boolean cacheable) {
         if (!aiProperties.getFeatures().isSemanticCacheEnabled()) {
+            return;
+        }
+        // The scope check is the security boundary: without it, a cache hit could return one
+        // passenger's answer to another passenger's question.
+        if (!cacheable) {
             return;
         }
         SemanticCacheAdvisor cacheAdvisor = semanticCacheAdvisorProvider.getIfAvailable();

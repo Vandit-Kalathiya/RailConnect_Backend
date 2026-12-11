@@ -160,12 +160,14 @@ public class NotificationKafkaConsumer {
         params.put("email", email);
 
         if ("USER_REGISTERED".equalsIgnoreCase(eventType)) {
+            params.putIfAbsent("title", "Welcome to RailConnect");
+            params.putIfAbsent("message", "Your RailConnect account has been created and verified. You can now sign in and book train tickets.");
             notificationService.sendNotification(new SendNotificationRequest(
                     userId,
-                    "USER_REGISTERED",
+                    "GENERIC",
                     "EMAIL",
                     email,
-                    "Verify Your RailConnect Account",
+                    "Welcome to RailConnect - Account Verified",
                     params
             ));
         } else if ("PASSWORD_RESET_REQUESTED".equalsIgnoreCase(eventType) || "USER_PASSWORD_RESET_REQUESTED".equalsIgnoreCase(eventType)) {
@@ -178,12 +180,16 @@ public class NotificationKafkaConsumer {
                     params
             ));
         } else if ("OTP_REQUESTED".equalsIgnoreCase(eventType) || "USER_OTP_REQUESTED".equalsIgnoreCase(eventType)) {
+            String channel = String.valueOf(params.getOrDefault("channel", "EMAIL"));
+            String recipient = "SMS".equalsIgnoreCase(channel)
+                    ? (payload.getPhoneNumber() != null ? payload.getPhoneNumber() : email)
+                    : email;
             notificationService.sendNotification(new SendNotificationRequest(
                     userId,
                     "OTP_REQUESTED",
-                    "EMAIL",
-                    email,
-                    "Your RailConnect One-Time Password",
+                    channel,
+                    recipient,
+                    "Your RailConnect Verification Code",
                     params
             ));
         } else if ("LOGIN_SUCCEEDED".equalsIgnoreCase(eventType)) {

@@ -22,6 +22,28 @@ public class AiProperties {
     private final Features features = new Features();
     private final Clients clients = new Clients();
 
+    /**
+     * Master switch for all model-backed AI (T28).
+     * <p>
+     * Previously the only switches were per-provider ({@code providers.openai.enabled}) and
+     * per-feature. During a provider-wide incident — an outage, a billing stop, a runaway cost —
+     * an operator had to disable every feature individually, and would miss any added since. This is
+     * the single lever: off means no model is called, whatever the per-feature flags say.
+     * <p>
+     * It deliberately does <b>not</b> gate deterministic logic. Ranking, filtering, eligibility and
+     * safety validation are pure Java and must keep working when the model is unavailable — that is
+     * the blueprint's rule that AI is advisory and never decides operational truth.
+     */
+    private boolean enabled = true;
+
+    public boolean isEnabled() {
+        return enabled;
+    }
+
+    public void setEnabled(boolean enabled) {
+        this.enabled = enabled;
+    }
+
     public Providers getProviders() {
         return providers;
     }

@@ -13,6 +13,7 @@ import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -57,7 +58,10 @@ class OutboxSchemaIntegrationTest {
                         + "'consumed_event_failure','station_facility','station_alias',"
                         + "'journey_timeline_item','journey_timeline_cursor',"
                         + "'disruption_case','impact_assessment','quarantined_signal',"
-                        + "'notification_preference','delivery_decision')",
+                        + "'notification_preference','delivery_decision',"
+                        + "'knowledge_document','knowledge_chunk',"
+                        + "'workflow_execution','workflow_step',"
+                        + "'accessibility_profile','station_accessibility_attribute')",
                 String.class);
 
         assertTrue(tables.contains("outbox_event"), "outbox_event must exist");
@@ -74,6 +78,112 @@ class OutboxSchemaIntegrationTest {
         assertTrue(tables.contains("quarantined_signal"), "quarantined_signal must exist (V9)");
         assertTrue(tables.contains("notification_preference"), "notification_preference must exist (V10)");
         assertTrue(tables.contains("delivery_decision"), "delivery_decision must exist (V10)");
+        assertTrue(tables.contains("knowledge_document"), "knowledge_document must exist (V11)");
+        assertTrue(tables.contains("knowledge_chunk"), "knowledge_chunk must exist (V11)");
+        assertTrue(tables.contains("workflow_execution"), "workflow_execution must exist (V12)");
+        assertTrue(tables.contains("workflow_step"), "workflow_step must exist (V12)");
+        assertTrue(tables.contains("accessibility_profile"), "accessibility_profile must exist (V13)");
+        assertTrue(tables.contains("station_accessibility_attribute"),
+                "station_accessibility_attribute must exist (V13)");
+    }
+
+    @Test
+    void theAccessibilityAvailabilityConstraintRejectsAnUnknownValue() {
+        // The table deliberately has no UNKNOWN value: "we have no data" is the ABSENCE of a row, so
+        // a stored UNKNOWN would blur the distinction the evaluator depends on.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO station_accessibility_attribute "
+                            + "(id, station_code, attribute, availability, source) "
+                            + "VALUES ('saa-bad', 'NDLS', 'STEP_FREE_ACCESS', 'UNKNOWN', 'test')");
+            throw new AssertionError("expected the availability CHECK constraint to reject 'UNKNOWN'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM station_accessibility_attribute WHERE id = 'saa-bad'");
+        }
+    }
+
+    @Test
+    void oneAccessibilityAttributePerStationIsEnforced() {
+        jdbcTemplate.update("DELETE FROM station_accessibility_attribute WHERE station_code = 'TESTACC'");
+        jdbcTemplate.update(
+                "INSERT INTO station_accessibility_attribute (id, station_code, attribute, availability, source) "
+                        + "VALUES ('saa-1', 'TESTACC', 'STEP_FREE_ACCESS', 'PRESENT', 'test')");
+
+        // Two rows for the same attribute would make the evaluator's answer depend on row order.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO station_accessibility_attribute (id, station_code, attribute, availability, source) "
+                            + "VALUES ('saa-2', 'TESTACC', 'STEP_FREE_ACCESS', 'ABSENT', 'test')");
+            throw new AssertionError("expected the unique index to reject a duplicate attribute");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM station_accessibility_attribute WHERE station_code = 'TESTACC'");
+        }
+    }
+
+    @Test
+    void anAccessibilityProfileCanStoreUnstatedNeeds() {
+        jdbcTemplate.update("DELETE FROM accessibility_profile WHERE user_id = 'u-null-test'");
+        // Every need left NULL: the passenger has stated nothing, which must be storable and must
+        // remain distinct from false.
+        jdbcTemplate.update(
+                "INSERT INTO accessibility_profile (user_id, consent_granted) VALUES ('u-null-test', TRUE)");
+
+        Boolean stepFree = jdbcTemplate.queryForObject(
+                "SELECT step_free_required FROM accessibility_profile WHERE user_id = 'u-null-test'",
+                Boolean.class);
+
+        assertNull(stepFree, "an unstated need must be NULL, not false");
+        jdbcTemplate.update("DELETE FROM accessibility_profile WHERE user_id = 'u-null-test'");
+    }
+
+    @Test
+    void theKnowledgeStatusConstraintRejectsAnUnknownValue() {
+        // A typo would create a document whose status no reader recognises — which would make a
+        // withdrawn policy indistinguishable from an active one, the exact failure the registry
+        // exists to prevent.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO knowledge_document (document_id, owner_team, version, content_hash, status) "
+                            + "VALUES ('kd-bad', 'ops', '1.0.0', 'hash', 'PROBABLY')");
+            throw new AssertionError("expected the status CHECK constraint to reject 'PROBABLY'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM knowledge_document WHERE document_id = 'kd-bad'");
+        }
+    }
+
+    @Test
+    void theWorkflowExecutionStatusConstraintRejectsAnUnknownValue() {
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO workflow_execution (id, workflow_id, definition_version, status, "
+                            + "max_steps, deadline_ms, token_budget, cost_budget_micros) "
+                            + "VALUES ('we-bad', 'w', '1.0.0', 'MAYBE', 1, 1000, 100, 100)");
+            throw new AssertionError("expected the status CHECK constraint to reject 'MAYBE'");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        } finally {
+            jdbcTemplate.update("DELETE FROM workflow_execution WHERE id = 'we-bad'");
+        }
+    }
+
+    @Test
+    void aWorkflowStepRequiresAnExistingExecution() {
+        // The foreign key is what stops an orphaned step row: a step with no execution cannot be
+        // audited, which defeats the purpose of recording it.
+        try {
+            jdbcTemplate.update(
+                    "INSERT INTO workflow_step (id, execution_id, step_index, step_type, name, outcome) "
+                            + "VALUES ('ws-orphan', 'no-such-execution', 0, 'MODEL', 'x', 'SUCCEEDED')");
+            throw new AssertionError("expected the foreign key to reject an orphaned step");
+        } catch (org.springframework.dao.DataIntegrityViolationException expected) {
+            assertNotNull(expected.getMessage());
+        }
     }
 
     @Test

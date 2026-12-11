@@ -67,6 +67,8 @@ class AiChatServiceTest {
                 emptyProvider(),
                 emptySemanticCacheProvider(),
                 new com.railconnect.insight_service.ai.tools.ToolCallerContext(),
+                new com.railconnect.insight_service.ai.rag.SemanticCacheScope(),
+                new com.railconnect.insight_service.ai.policy.AiIntentClassifier(),
                 "gemini-3.5-flash",
                 "gpt-4o-mini");
     }

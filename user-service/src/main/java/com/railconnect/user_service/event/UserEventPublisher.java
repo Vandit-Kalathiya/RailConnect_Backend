@@ -5,4 +5,5 @@ public interface UserEventPublisher {
     void publishUserUpdated(String userId, Object payload);
     void publishPassengerAdded(String userId, Object payload);
     void publishPreferenceUpdated(String userId, Object payload);
+    void publishUserDeleted(String userId, Object payload);
 }
