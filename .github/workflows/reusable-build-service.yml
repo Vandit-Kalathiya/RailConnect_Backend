@@ -40,6 +40,8 @@ jobs:
   build-test-publish:
     name: Build & Test (${{ inputs.service-name }})
     runs-on: ubuntu-latest
+    env:
+      MAVEN_OPTS: "-Dmaven.artifact.threads=2 -Daether.connector.http.retryHandler.count=3"
     outputs:
       test-count: ${{ steps.verify-tests.outputs.total }}
       image-tags: ${{ steps.meta.outputs.tags }}
@@ -56,14 +58,30 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
+      - name: Configure Maven Central Mirror
+        run: |
+          mkdir -p ~/.m2
+          cat <<'EOF' > ~/.m2/settings.xml
+          <settings>
+            <mirrors>
+              <mirror>
+                <id>google-maven-central</id>
+                <name>GCS Maven Central mirror</name>
+                <url>https://maven-central.storage-download.googleapis.com/maven2</url>
+                <mirrorOf>central</mirrorOf>
+              </mirror>
+            </mirrors>
+          </settings>
+          EOF
+
       - name: Build & Install Shared Library (railconnect-common)
-        run: mvn -f railconnect-common/pom.xml clean install -DskipTests
+        run: mvn -B -f railconnect-common/pom.xml clean install -DskipTests
 
       # Tests run as their own explicit step rather than being folded into `package`.
       # When they are hidden inside package, a test failure surfaces as an opaque build error and
       # the job summary cannot honestly say whether tests passed — it only knows the build stopped.
       - name: Run Tests (${{ inputs.service-name }})
-        run: mvn -f ${{ inputs.service-path }}/pom.xml clean test
+        run: mvn -B -f ${{ inputs.service-path }}/pom.xml clean test
 
       - name: Verify Tests Actually Ran
         id: verify-tests
@@ -82,7 +100,7 @@ jobs:
           fi
 
       - name: Package (skip tests, already run above)
-        run: mvn -f ${{ inputs.service-path }}/pom.xml clean package -DskipTests
+        run: mvn -B -f ${{ inputs.service-path }}/pom.xml clean package -DskipTests
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
