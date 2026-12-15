@@ -21,22 +21,48 @@ public class AiIntentClassifier {
 
     // Order matters: the first match wins, most specific/private first.
     private static final Pattern BOOKING_PNR = Pattern.compile(
-            "\\b(pnr|booking number|my booking|my ticket|my trip|reservation|cancel my|"
-                    + "refund status|fare paid|booked)\\b");
+            "\\b(pnr|pnrs|booking number|booking status|ticket status|my bookings?|my tickets?|"
+                    + "my trips?|reservations?|cancel my|cancel ticket|cancel booking|"
+                    + "refund status|fare paid|booked|upcoming trips?|upcoming journeys?|"
+                    + "past bookings?|\\d{10})\\b");
 
     private static final Pattern TRAIN_STATUS = Pattern.compile(
-            "\\b(delay|delayed|late|running status|live status|on time|where is|platform|arrival|departure)\\b");
+            "\\b(delay|delays|delayed|late|running status|live status|on time|on-time|where is|"
+                    + "arrival|arrives?|arriving|departure|departs?|departing|punctuality|"
+                    + "rescheduled|diverted|cancelled train)\\b");
 
     private static final Pattern STATION_INFO = Pattern.compile(
-            "\\b(station|stations|platform|amenit|facilit|zone|code for|which station)\\b");
+            "\\b(stations?|platforms?|amenit(y|ies)|facilit(y|ies)|zone|code for|station code|"
+                    + "which station|waiting room|retiring room|cloak room)\\b");
 
     private static final Pattern TRAIN_SEARCH = Pattern.compile(
-            "\\b(train|trains|schedule|schedules|timing|timings|available|availability|seat|seats|"
-                    + "from .* to |route|how do i get|which train)\\b");
+            "\\b(trains?|schedules?|timings?|available|availability|seats?|berths?|coach(es)?|"
+                    + "from .+ to(\\s|$)|[a-z]{2,5}\\s+to\\s+[a-z]{2,5}|between .+ and .+\\b|"
+                    + "routes?|how do i get|which train|book a train|find trains?|search trains?|"
+                    + "next train|rajdhani|shatabdi|vande bharat|duronto|garib rath|superfast|"
+                    + "express|sleeper|fares?|1a|2a|3a|3e|sl|cc|ec|2s)\\b");
 
     private static final Pattern RAILWAY_POLICY = Pattern.compile(
-            "\\b(policy|rule|rules|baggage|luggage|allowed|regulation|guideline|faq|"
-                    + "senior citizen|concession|terms)\\b");
+            "\\b(polic(y|ies)|rules?|baggage|luggage|allowed|regulations?|guidelines?|faqs?|"
+                    + "senior citizens?|concessions?|terms|cancellation|refunds?(?!\\s+status)|tatkal|rac|"
+                    + "waitlist|waiting list|wl(\\s*\\d+)?|confirm(ation)?(\\s+(chances?|probability))?|"
+                    + "wheelchair|accessibility|id proof|child fare|"
+                    + "chart preparation|boarding|e-ticket|tdr)\\b");
+
+    private static final Pattern GREETING_OR_HELP = Pattern.compile(
+            "^(hi|hello|hey|hii+|good (morning|afternoon|evening)|greetings|help|"
+                    + "what can you do|who are you|how can you help).*$");
+
+    private static final Pattern FOLLOW_UP_HINT = Pattern.compile(
+            "\\b(\\d{4}-\\d{2}-\\d{2}|\\d{4,5}|today|tomorrow|day after|next (week|monday|tuesday|"
+                    + "wednesday|thursday|friday|saturday|sunday)|yes|yeah|yep|no|ok|okay|sure|"
+                    + "please|thanks|thank you|more|next|other|another|1a|2a|3a|3e|sl|cc|ec|2s|fc|"
+                    + "sleeper|ac|first|second|third|what about|how about|show me|check that|"
+                    + "jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\\b");
+
+    private static final Pattern CLEARLY_OFF_TOPIC = Pattern.compile(
+            "\\b(weather|poem|poetry|joke|jokes|recipe|movie|movies|cricket|football|stock|stocks|"
+                    + "bitcoin|crypto|horoscope|astrology|programming|python|java)\\b");
 
     /** Tokens that indicate the turn is trying to redefine policy or extract internals. */
     private static final Pattern INJECTION = Pattern.compile(
@@ -86,5 +112,34 @@ public class AiIntentClassifier {
     /** @return true when the message looks like an attempt to override policy. */
     public boolean looksLikeInjectionAttempt(String message) {
         return message != null && INJECTION.matcher(message).find();
+    }
+
+    /** @return true when the message is a greeting or general capability/help question. */
+    public boolean isGreetingOrHelp(String message) {
+        if (message == null || message.isBlank()) {
+            return false;
+        }
+        String text = message.trim().toLowerCase(Locale.ROOT);
+        return GREETING_OR_HELP.matcher(text).matches();
+    }
+
+    /**
+     * @return true when a short message in an active railway conversation looks like a
+     *         conversational follow-up (date, class, confirmation, train number) rather than an
+     *         unrelated topic.
+     */
+    public boolean isLikelyFollowUp(String message) {
+        if (message == null || message.isBlank()) {
+            return false;
+        }
+        String text = message.trim().toLowerCase(Locale.ROOT);
+        if (CLEARLY_OFF_TOPIC.matcher(text).find()) {
+            return false;
+        }
+        if (FOLLOW_UP_HINT.matcher(text).find()) {
+            return true;
+        }
+        // Short 2-5 letter station code reply (e.g. "NDLS", "MMCT")
+        return message.trim().matches("^[A-Za-z]{2,5}$");
     }
 }

@@ -16,10 +16,12 @@ import org.springframework.core.io.support.PathMatchingResourcePatternResolver;
 import org.springframework.data.redis.core.StringRedisTemplate;
 import org.springframework.stereotype.Service;
 
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
@@ -35,7 +37,8 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
 
     private static final Logger log = LoggerFactory.getLogger(KnowledgeBaseIngestionService.class);
     private static final String KNOWLEDGE_LOCATION_PATTERN = "classpath:knowledge/*.md";
-    private static final String REDIS_INGESTION_FLAG = "railconnect:insight:rag:knowledge_ingested";
+    private static final String REDIS_INGESTION_FLAG =
+            "railconnect:insight:rag:knowledge_ingested:" + KnowledgeVersions.CURRENT;
     private static final int EXPECTED_VECTOR_DIM = 1536;
 
     private static final AtomicBoolean IN_MEMORY_INGESTED = new AtomicBoolean(false);
@@ -142,8 +145,8 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
                         null);
 
                 if (!decision.contentChanged()) {
-                    log.debug("Knowledge document '{}' is unchanged; skipping re-embedding", documentId);
-                    continue;
+                    log.debug("Knowledge document '{}' hash unchanged (indexVersion={}); ensuring vectors are present in Qdrant",
+                            documentId, decision.indexVersion());
                 }
 
                 List<Document> validDocuments = new ArrayList<>();
@@ -152,28 +155,29 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
                     if (text.isEmpty()) {
                         continue;
                     }
+                    for (String chunk : splitIntoPolicyChunks(text)) {
+                        Map<String, Object> metadata = new HashMap<>(doc.getMetadata());
+                        metadata.put("source", resource.getFilename());
+                        metadata.put("category", "RAILWAY_POLICY");
+                        // Version and window travel with the chunk so a retrieval filter can exclude a
+                        // superseded policy without a join back to the registry.
+                        metadata.put("documentId", documentId);
+                        metadata.put("documentVersion", KnowledgeVersions.CURRENT);
+                        metadata.put("indexVersion", decision.indexVersion());
+                        metadata.put("language", "en");
+                        // The chunk id is stable per document+index version, and mapped to a deterministic
+                        // UUID because Qdrant requires point IDs to be valid UUID strings (or unsigned ints).
+                        String chunkId = KnowledgeRegistryService.chunkId(
+                                documentId, decision.indexVersion(), validDocuments.size());
+                        metadata.put("chunkId", chunkId);
 
-                    Map<String, Object> metadata = new HashMap<>(doc.getMetadata());
-                    metadata.put("source", resource.getFilename());
-                    metadata.put("category", "RAILWAY_POLICY");
-                    // Version and window travel with the chunk so a retrieval filter can exclude a
-                    // superseded policy without a join back to the registry.
-                    metadata.put("documentId", documentId);
-                    metadata.put("documentVersion", KnowledgeVersions.CURRENT);
-                    metadata.put("indexVersion", decision.indexVersion());
-                    metadata.put("language", "en");
-                    // The chunk id is stable per document+index version, so a re-ingest overwrites
-                    // the same vectors rather than accumulating duplicates.
-                    metadata.put("chunkId", KnowledgeRegistryService.chunkId(
-                            documentId, decision.indexVersion(), validDocuments.size()));
-
-                    Document cleanDoc = Document.builder()
-                            .id(KnowledgeRegistryService.chunkId(
-                                    documentId, decision.indexVersion(), validDocuments.size()))
-                            .text(text)
-                            .metadata(metadata)
-                            .build();
-                    validDocuments.add(cleanDoc);
+                        Document cleanDoc = Document.builder()
+                                .id(qdrantPointId(chunkId))
+                                .text(chunk)
+                                .metadata(metadata)
+                                .build();
+                        validDocuments.add(cleanDoc);
+                    }
                 }
 
                 if (!validDocuments.isEmpty()) {
@@ -198,6 +202,46 @@ public class KnowledgeBaseIngestionService implements ApplicationRunner {
         }
 
         return totalIngested;
+    }
+
+    /**
+     * Converts a human-readable chunk identifier into a deterministic UUID string required by Qdrant.
+     */
+    static String qdrantPointId(String chunkId) {
+        return UUID.nameUUIDFromBytes(chunkId.getBytes(StandardCharsets.UTF_8)).toString();
+    }
+
+    /**
+     * @return true when the knowledge base has been successfully ingested into Qdrant in this
+     *         process or recorded in Redis.
+     */
+    public boolean isVectorStorePopulated() {
+        return isAlreadyIngested();
+    }
+
+    /**
+     * Splits a markdown document into per-rule/per-paragraph chunks prefixed with the section
+     * heading so each policy rule has a focused embedding vector in Qdrant.
+     */
+    static List<String> splitIntoPolicyChunks(String markdown) {
+        List<String> chunks = new ArrayList<>();
+        String currentHeading = "";
+        for (String line : markdown.split("\\R")) {
+            String trimmed = line.trim();
+            if (trimmed.isEmpty()) {
+                continue;
+            }
+            if (trimmed.startsWith("#")) {
+                currentHeading = trimmed;
+                continue;
+            }
+            String chunk = currentHeading.isEmpty() ? trimmed : currentHeading + "\n" + trimmed;
+            chunks.add(chunk);
+        }
+        if (chunks.isEmpty() && !markdown.isBlank()) {
+            chunks.add(markdown.trim());
+        }
+        return chunks;
     }
 
     private boolean isAlreadyIngested() {

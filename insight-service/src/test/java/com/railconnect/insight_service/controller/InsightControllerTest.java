@@ -38,6 +38,7 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -252,6 +253,8 @@ class InsightControllerTest {
     void testGetUserConversationsEndpoint() throws Exception {
         com.railconnect.insight_service.entity.ChatConversation conv =
                 new com.railconnect.insight_service.entity.ChatConversation("conv-1", "user-1", "Train Schedule Inquiry");
+        conv.setLastMessage("12951 arrives at 08:35.");
+        conv.setMessageCount(2L);
         when(conciergeService.getUserConversations("user-1")).thenReturn(List.of(conv));
 
         mockMvc.perform(get("/api/v1/ai/conversations")
@@ -260,7 +263,29 @@ class InsightControllerTest {
                 .andExpect(jsonPath("$.success").value(true))
                 .andExpect(jsonPath("$.data[0].id").value("conv-1"))
                 .andExpect(jsonPath("$.data[0].title").value("Train Schedule Inquiry"))
+                .andExpect(jsonPath("$.data[0].lastMessage").value("12951 arrives at 08:35."))
+                .andExpect(jsonPath("$.data[0].messageCount").value(2))
                 .andExpect(jsonPath("$.data[0].messages").doesNotExist());
+    }
+
+    @Test
+    void testDeleteConversationEndpoint() throws Exception {
+        mockMvc.perform(delete("/api/v1/ai/conversations/conv-1")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(conciergeService).deleteConversation("conv-1", "user-1");
+    }
+
+    @Test
+    void testDeleteAllConversationsEndpoint() throws Exception {
+        mockMvc.perform(delete("/api/v1/ai/conversations")
+                        .header(SecurityConstants.USER_ID_HEADER, "user-1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.success").value(true));
+
+        verify(conciergeService).deleteAllConversations("user-1");
     }
 
     @Test

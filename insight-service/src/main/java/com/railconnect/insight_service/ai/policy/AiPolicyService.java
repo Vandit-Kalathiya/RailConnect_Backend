@@ -51,6 +51,14 @@ public class AiPolicyService {
      * Never throws: an unevaluable turn degrades to a refusal rather than an error.
      */
     public AiTurnDecision evaluate(String message) {
+        return evaluate(message, null);
+    }
+
+    /**
+     * Evaluates a turn with optional prior conversation intent for follow-up turns.
+     * Never throws: an unevaluable turn degrades to a refusal rather than an error.
+     */
+    public AiTurnDecision evaluate(String message, AiIntent previousIntent) {
         AiIntent intent = intentClassifier.classify(message);
 
         // Kill switch: with the concierge off, no tools and no model call happen at all.
@@ -61,19 +69,43 @@ public class AiPolicyService {
         }
 
         if (intent == AiIntent.OUT_OF_SCOPE) {
-            String refusal = intentClassifier.looksLikeInjectionAttempt(message)
-                    ? "I can't change my operating rules or configuration. I can help with train "
-                      + "schedules, running status, station information, booking status and railway policy."
-                    : "I can help with train schedules, running status, station information, booking "
-                      + "status and railway policy. Could you rephrase your question in those terms?";
+            if (intentClassifier.looksLikeInjectionAttempt(message)) {
+                log.info("Refusing out-of-scope AI turn (injection); no tools attached and no model call made.");
+                return AiTurnDecision.refused(intent,
+                        "I can't change my operating rules or configuration. I can help with train "
+                                + "schedules, running status, station information, booking status and railway policy.",
+                        AiTurnDecision.RefusalReason.OUT_OF_SCOPE);
+            }
+
+            if (intentClassifier.isGreetingOrHelp(message)) {
+                return AiTurnDecision.allowed(AiIntent.RAILWAY_POLICY, new Object[0],
+                        new AiTurnBudget(turnDeadline, maxSteps, maxTokens));
+            }
+
+            if (previousIntent != null
+                    && previousIntent != AiIntent.OUT_OF_SCOPE
+                    && intentClassifier.isLikelyFollowUp(message)) {
+                Object[] followUpTools = toolPolicy.toolsFor(previousIntent);
+                return AiTurnDecision.allowed(previousIntent, followUpTools,
+                        new AiTurnBudget(turnDeadline, maxSteps, maxTokens));
+            }
+
             log.info("Refusing out-of-scope AI turn; no tools attached and no model call made.");
-            return AiTurnDecision.refused(intent, refusal, AiTurnDecision.RefusalReason.OUT_OF_SCOPE);
+            return AiTurnDecision.refused(intent,
+                    "I can help with train schedules, running status, station information, booking "
+                            + "status and railway policy. Could you rephrase your question in those terms?",
+                    AiTurnDecision.RefusalReason.OUT_OF_SCOPE);
         }
 
         // Policy answers come from curated knowledge; they never need live tool access.
         Object[] tools = toolPolicy.toolsFor(intent);
         return AiTurnDecision.allowed(intent, tools,
                 new AiTurnBudget(turnDeadline, maxSteps, maxTokens));
+    }
+
+    /** Classifies a raw message into an {@link AiIntent} without evaluating policy. */
+    public AiIntent classifyIntent(String message) {
+        return intentClassifier.classify(message);
     }
 
     /** @return true when the named tool may execute for this intent. */

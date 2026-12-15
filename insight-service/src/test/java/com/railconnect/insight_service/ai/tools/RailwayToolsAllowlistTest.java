@@ -13,6 +13,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
+import static org.mockito.Mockito.when;
 
 /**
  * Verifies that tools refuse to run outside their intent's allowlist.
@@ -206,5 +207,31 @@ class RailwayToolsAllowlistTest {
 
         assertTrue(result.contains("not a recognised travel class"), "was: " + result);
         verify(catalogServiceClient, never()).getAvailability(anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void emptyScheduleResultDistinguishesNoTrainsFromUpstreamFailure() {
+        toolCallerContext.setIntent(AiIntent.TRAIN_SEARCH);
+        String tomorrow = java.time.LocalDate.now().plusDays(1).toString();
+
+        when(catalogServiceClient.searchTrains("ADI", "MMCT", tomorrow))
+                .thenReturn(java.util.Optional.of(java.util.List.of()));
+        String emptyResult = tools.searchTrainSchedules("ADI", "MMCT", tomorrow);
+        assertTrue(emptyResult.contains("No trains are currently available"), "was: " + emptyResult);
+
+        when(catalogServiceClient.searchTrains("ADI", "BCT", tomorrow))
+                .thenReturn(java.util.Optional.empty());
+        String downResult = tools.searchTrainSchedules("ADI", "BCT", tomorrow);
+        assertTrue(downResult.contains("temporarily unavailable"), "was: " + downResult);
+    }
+
+    @Test
+    void anonymousCallerCannotFetchMyBookings() {
+        toolCallerContext.setIntent(AiIntent.BOOKING_PNR);
+
+        String result = tools.getMyBookings();
+
+        assertTrue(result.contains("signed-in passenger"), "was: " + result);
+        verify(bookingServiceClient, never()).getJourneysForUser(anyString(), org.mockito.ArgumentMatchers.anyInt(), org.mockito.ArgumentMatchers.anyInt());
     }
 }

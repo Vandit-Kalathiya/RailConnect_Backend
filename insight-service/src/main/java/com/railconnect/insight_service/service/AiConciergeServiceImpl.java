@@ -4,6 +4,7 @@ import com.railconnect.common.exception.ResourceNotFoundException;
 import com.railconnect.insight_service.ai.AiChatService;
 import com.railconnect.insight_service.ai.AiUnavailableException;
 import com.railconnect.insight_service.ai.config.AiProperties;
+import com.railconnect.insight_service.ai.policy.AiIntent;
 import com.railconnect.insight_service.ai.policy.AiPolicyService;
 import com.railconnect.insight_service.ai.policy.AiTurnDecision;
 import com.railconnect.insight_service.ai.tools.RailwayTools;
@@ -20,7 +21,9 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -56,6 +59,7 @@ public class AiConciergeServiceImpl implements AiConciergeService {
     public ChatResponse chat(String userId, ChatRequest request) {
         String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
         ChatConversation conversation = getOrCreateConversation(effectiveUserId, request.getConversationId(), request.getMessage());
+        AiIntent previousIntent = resolvePreviousIntent(conversation.getId());
 
         // Save User Message
         ChatMessage userMessage = new ChatMessage(
@@ -77,7 +81,7 @@ public class AiConciergeServiceImpl implements AiConciergeService {
         } else {
             // Policy is evaluated before any model call: an out-of-scope or injection-style turn
             // is refused here, so it costs zero tool invocations and zero model tokens.
-            AiTurnDecision decision = aiPolicyService.evaluate(request.getMessage());
+            AiTurnDecision decision = aiPolicyService.evaluate(request.getMessage(), previousIntent);
             if (!decision.isAllowed()) {
                 assistantReply = decision.refusalMessage();
                 toolsExecuted = List.of();
@@ -130,7 +134,30 @@ public class AiConciergeServiceImpl implements AiConciergeService {
     @Override
     @Transactional(readOnly = true)
     public List<ChatConversation> getUserConversations(String userId) {
-        return conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+        List<ChatConversation> conversations = conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+        if (conversations.isEmpty()) {
+            return conversations;
+        }
+
+        List<String> conversationIds = conversations.stream()
+                .map(ChatConversation::getId)
+                .toList();
+
+        Map<String, Long> countsByConvId = new HashMap<>();
+        for (Object[] row : messageRepository.countMessagesByConversationIds(conversationIds)) {
+            countsByConvId.put((String) row[0], ((Number) row[1]).longValue());
+        }
+
+        Map<String, String> latestTextByConvId = new HashMap<>();
+        for (ChatMessage msg : messageRepository.findLatestMessagesByConversationIds(conversationIds)) {
+            latestTextByConvId.put(msg.getConversationId(), msg.getContent());
+        }
+
+        for (ChatConversation conv : conversations) {
+            conv.setMessageCount(countsByConvId.getOrDefault(conv.getId(), 0L));
+            conv.setLastMessage(latestTextByConvId.get(conv.getId()));
+        }
+        return conversations;
     }
 
     @Override
@@ -144,9 +171,54 @@ public class AiConciergeServiceImpl implements AiConciergeService {
         return messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
     }
 
+    @Override
+    @Transactional
+    public void deleteConversation(String conversationId, String userId) {
+        ChatConversation conversation = conversationRepository.findByIdAndUserId(conversationId, userId)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        "Conversation not found: " + conversationId));
+        clearMemoryBestEffort(conversationId);
+        conversationRepository.delete(conversation);
+    }
+
+    @Override
+    @Transactional
+    public void deleteAllConversations(String userId) {
+        List<ChatConversation> conversations = conversationRepository.findByUserIdOrderByUpdatedAtDesc(userId);
+        if (conversations.isEmpty()) {
+            return;
+        }
+        for (ChatConversation conv : conversations) {
+            clearMemoryBestEffort(conv.getId());
+        }
+        conversationRepository.deleteAll(conversations);
+    }
+
+    private void clearMemoryBestEffort(String conversationId) {
+        try {
+            aiChatService.clearConversationMemory(conversationId);
+        } catch (Exception ex) {
+            log.warn("Failed to clear chat memory for conversation {}: {}", conversationId, ex.getMessage());
+        }
+    }
+
+    private AiIntent resolvePreviousIntent(String conversationId) {
+        List<ChatMessage> history = messageRepository.findByConversationIdOrderByCreatedAtAsc(conversationId);
+        for (int i = history.size() - 1; i >= 0; i--) {
+            ChatMessage msg = history.get(i);
+            if ("USER".equalsIgnoreCase(msg.getSender())) {
+                AiIntent classified = aiPolicyService.classifyIntent(msg.getContent());
+                if (classified != AiIntent.OUT_OF_SCOPE) {
+                    return classified;
+                }
+            }
+        }
+        return null;
+    }
+
     private ChatConversation getOrCreateConversation(String userId, String conversationId, String firstMessage) {
         if (conversationId != null && !conversationId.isBlank()) {
-            return conversationRepository.findById(conversationId)
+            return conversationRepository.findByIdAndUserId(conversationId, userId)
                     .orElseGet(() -> createNewConversation(userId, firstMessage));
         }
         return createNewConversation(userId, firstMessage);

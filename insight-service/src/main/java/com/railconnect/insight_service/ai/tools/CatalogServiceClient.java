@@ -66,6 +66,12 @@ public class CatalogServiceClient {
                 }, stationCode);
     }
 
+    public Optional<List<StationInfo>> searchStationsByCity(String city) {
+        return get("/api/v1/stations?city={city}",
+                new ParameterizedTypeReference<RemoteEnvelope<List<StationInfo>>>() {
+                }, city);
+    }
+
     public Optional<TrainInfo> getTrainByNumber(String trainNumber) {
         return get("/api/v1/trains/number/{trainNumber}",
                 new ParameterizedTypeReference<RemoteEnvelope<TrainInfo>>() {

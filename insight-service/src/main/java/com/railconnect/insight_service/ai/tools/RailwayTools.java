@@ -68,16 +68,35 @@ public class RailwayTools {
             return BUDGET_EXHAUSTED;
         }
         toolInvocationTracker.record("searchTrainSchedules");
-        return catalogServiceClient.searchTrains(origin.trim().toUpperCase(Locale.ROOT),
-                        destination.trim().toUpperCase(Locale.ROOT), travelDate.trim())
-                .filter(trains -> !trains.isEmpty())
-                .map(trains -> trains.stream()
-                        .limit(AiInputBounds.MAX_RESULTS)
-                        .map(t -> "%s %s (%s -> %s, Dep %s, Arr %s, %d min)".formatted(
-                                t.trainNumber(), t.trainName(), t.originStationCode(), t.destinationStationCode(),
-                                t.departureTime(), t.arrivalTime(), t.durationMinutes()))
-                        .collect(Collectors.joining("; ")))
-                .orElse("No live schedule data was found for this route on the given date.");
+        String normOrigin = origin.trim().toUpperCase(Locale.ROOT);
+        String normDest = destination.trim().toUpperCase(Locale.ROOT);
+        String normDate = travelDate.trim();
+        var result = catalogServiceClient.searchTrains(normOrigin, normDest, normDate);
+        if (result.isEmpty()) {
+            return "Train schedule data is temporarily unavailable. Please try again shortly.";
+        }
+        var trains = result.get();
+        if (trains.isEmpty()) {
+            return "No trains are currently available from %s to %s on %s."
+                    .formatted(normOrigin, normDest, normDate);
+        }
+        return trains.stream()
+                .limit(AiInputBounds.MAX_RESULTS)
+                .map(RailwayTools::formatTrainSearchResult)
+                .collect(Collectors.joining("; "));
+    }
+
+    private static String formatTrainSearchResult(CatalogServiceClient.TrainSearchResult t) {
+        String base = "%s %s (%s -> %s, Dep %s, Arr %s, %d min)".formatted(
+                t.trainNumber(), t.trainName(), t.originStationCode(), t.destinationStationCode(),
+                t.departureTime(), t.arrivalTime(), t.durationMinutes());
+        if (t.classAvailabilities() == null || t.classAvailabilities().isEmpty()) {
+            return base;
+        }
+        String classes = t.classAvailabilities().stream()
+                .map(a -> "%s:%s(%d)".formatted(a.travelClass(), a.status(), n(a.availableCount())))
+                .collect(Collectors.joining(", "));
+        return base + " [" + classes + "]";
     }
 
     @Tool(description = "Check real seat availability and class status for a train on a travel date")
@@ -147,6 +166,61 @@ public class RailwayTools {
         return catalogServiceClient.getStation(stationCode.trim().toUpperCase(Locale.ROOT))
                 .map(s -> "%s - %s, %s, %s Zone".formatted(s.code(), s.name(), s.city(), s.zone()))
                 .orElse("No station information is available for code '" + stationCode + "'.");
+    }
+
+    @Tool(description = "Find railway station codes and names for a city name (e.g. Mumbai, Ahmedabad, Delhi)")
+    public String searchStationsByCity(String city) {
+        if (!permitted("searchStationsByCity")) {
+            return NOT_PERMITTED;
+        }
+        if (city == null || city.isBlank() || city.trim().length() > 60) {
+            return "A valid city name is required.";
+        }
+        if (!consumeBudget()) {
+            return BUDGET_EXHAUSTED;
+        }
+        toolInvocationTracker.record("searchStationsByCity");
+        var result = catalogServiceClient.searchStationsByCity(city.trim());
+        if (result.isEmpty()) {
+            return "Station lookup is temporarily unavailable. Please try again shortly.";
+        }
+        var stations = result.get();
+        if (stations.isEmpty()) {
+            return "No stations found for city '" + city.trim() + "'.";
+        }
+        return stations.stream()
+                .limit(AiInputBounds.MAX_RESULTS)
+                .map(s -> "%s (%s, %s)".formatted(s.code(), s.name(), s.city()))
+                .collect(Collectors.joining("; "));
+    }
+
+    @Tool(description = "List the signed-in passenger's own bookings and upcoming trips")
+    public String getMyBookings() {
+        if (!permitted("getMyBookings")) {
+            return NOT_PERMITTED;
+        }
+        String caller = toolCallerContext.getCaller();
+        if (caller == null || caller.isBlank()) {
+            return "Booking details are only available for a signed-in passenger. Please sign in and try again.";
+        }
+        if (!consumeBudget()) {
+            return BUDGET_EXHAUSTED;
+        }
+        toolInvocationTracker.record("getMyBookings");
+        var result = bookingServiceClient.getJourneysForUser(caller, 0, 10);
+        if (result.isEmpty()) {
+            return "Booking service is temporarily unavailable. Please try again shortly.";
+        }
+        var bookings = result.get();
+        if (bookings.isEmpty()) {
+            return "You currently have no bookings.";
+        }
+        return bookings.stream()
+                .limit(AiInputBounds.MAX_RESULTS)
+                .map(b -> "Booking %s: %s (%s) %s -> %s on %s, class %s, status=%s".formatted(
+                        b.id(), b.trainNumber(), b.trainName(), b.originStationCode(),
+                        b.destinationStationCode(), b.travelDate(), b.travelClass(), b.status()))
+                .collect(Collectors.joining("; "));
     }
 
     /**

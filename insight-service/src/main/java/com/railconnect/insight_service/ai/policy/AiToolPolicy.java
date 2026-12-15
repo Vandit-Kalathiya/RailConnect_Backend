@@ -40,13 +40,13 @@ public class AiToolPolicy {
     private static Map<AiIntent, Set<String>> buildPolicy() {
         Map<AiIntent, Set<String>> policy = new EnumMap<>(AiIntent.class);
 
-        policy.put(AiIntent.TRAIN_SEARCH, Set.of("searchTrainSchedules", "checkSeatAvailability"));
+        policy.put(AiIntent.TRAIN_SEARCH, Set.of("searchTrainSchedules", "checkSeatAvailability", "searchStationsByCity"));
         // Only schedule search exists today; there is no live running-status tool, so this intent
         // is deliberately empty rather than pointing at a tool that does not exist.
         policy.put(AiIntent.TRAIN_STATUS, Set.of());
-        policy.put(AiIntent.STATION_INFO, Set.of("getStationDetails"));
+        policy.put(AiIntent.STATION_INFO, Set.of("getStationDetails", "searchStationsByCity"));
         // Booking state is private and ownership-checked inside the tool itself.
-        policy.put(AiIntent.BOOKING_PNR, Set.of("checkPnrStatus"));
+        policy.put(AiIntent.BOOKING_PNR, Set.of("checkPnrStatus", "getMyBookings"));
         // Policy answers come from curated RAG content; no live tool is appropriate.
         policy.put(AiIntent.RAILWAY_POLICY, Set.of());
         policy.put(AiIntent.OUT_OF_SCOPE, Set.of());
@@ -63,7 +63,8 @@ public class AiToolPolicy {
      * than maintaining a second definition of "the known tools" that could drift from this one.
      */
     public static Set<String> registeredToolNames() {
-        return Set.of("searchTrainSchedules", "checkSeatAvailability", "checkPnrStatus", "getStationDetails");
+        return Set.of("searchTrainSchedules", "checkSeatAvailability", "checkPnrStatus",
+                "getMyBookings", "getStationDetails", "searchStationsByCity");
     }
 
     /**

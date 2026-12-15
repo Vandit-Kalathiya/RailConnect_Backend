@@ -93,8 +93,8 @@ spring:
           port: ${REDIS_PORT:6379}
           password: ${REDIS_PASSWORD:}
           similarity-threshold: 0.92
-          index-name: insight-semantic-cache
-          prefix: "insight:semantic-cache:"
+          index-name: ${AI_SEMANTIC_CACHE_INDEX:insight-semantic-cache-v2}
+          prefix: "${AI_SEMANTIC_CACHE_PREFIX:insight:semantic-cache:v2:}"
 
 railconnect:
   outbox:

@@ -1,0 +1,9 @@
+# RailConnect Tatkal & Booking Rules
+
+- **Tatkal AC quota rules**: Tatkal AC quota (TQ) opens at 10:00 AM IST one day before the journey date from the train's originating station for all AC classes (1A, 2A, 3A, 3E, CC, EC). A maximum of 4 passengers can be booked per Tatkal PNR, no fare concessions apply, and confirmed Tatkal AC tickets are non-refundable on passenger cancellation (full refund only if the train is cancelled, delayed over 3 hours, or diverted).
+- **Tatkal Non-AC quota rules**: Tatkal Non-AC quota opens at 11:00 AM IST one day before the journey date from the train's originating station for Sleeper (SL) and Second Sitting (2S), with the same 4-passenger-per-PNR limit, no concessions, and strict non-refundability on passenger cancellation.
+- **Tatkal charges**: Tatkal fare includes a surcharge over the base fare (10% of basic fare for 2S and 30% for all other classes including SL, 3A, 2A, CC, EC, subject to class minimum and maximum caps).
+- **Premium Tatkal (PT) quota**: Dynamic surge-priced quota for urgent travel; only confirmed tickets are issued (no waitlist), no concessions are allowed, and tickets are strictly non-refundable except for RailConnect-caused cancellations or delays exceeding 3 hours.
+- **Booking quotas supported on RailConnect**: General (GN), Tatkal (TQ), Premium Tatkal (PT), Ladies (LD), Senior Citizen / Lower Berth (SS), and Divyangjan (HP) quotas, subject to train and class availability.
+- **Advance Reservation Period (ARP)**: Regular General quota tickets can be booked up to 120 days in advance (excluding the journey date), with a maximum of 6 passengers per regular PNR.
+- **Valid Photo ID**: At least one passenger on an e-ticket must carry an original government-issued photo ID (Aadhaar, PAN, Passport, Voter ID, Driving Licence, or verified DigiLocker ID) during the journey.

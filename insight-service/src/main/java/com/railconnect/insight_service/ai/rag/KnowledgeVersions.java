@@ -11,7 +11,7 @@ package com.railconnect.insight_service.ai.rag;
 public final class KnowledgeVersions {
 
     /** The knowledge content version for this build. */
-    public static final String CURRENT = "2026-01";
+    public static final String CURRENT = "2026-03";
 
     private KnowledgeVersions() {
     }

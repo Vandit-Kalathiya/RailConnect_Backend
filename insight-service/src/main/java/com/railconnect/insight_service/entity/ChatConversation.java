@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.OrderBy;
 import jakarta.persistence.Table;
+import jakarta.persistence.Transient;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Getter;
@@ -53,6 +54,12 @@ public class ChatConversation {
     @OrderBy("createdAt ASC")
     @Builder.Default
     private List<ChatMessage> messages = new ArrayList<>();
+
+    @Transient
+    private String lastMessage;
+
+    @Transient
+    private long messageCount;
 
     public ChatConversation(String id, String userId, String title) {
         this.id = id != null ? id : UUID.randomUUID().toString();

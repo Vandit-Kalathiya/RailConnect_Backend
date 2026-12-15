@@ -2,6 +2,8 @@ package com.railconnect.insight_service.ai;
 
 import com.railconnect.insight_service.ai.config.AiProperties;
 import com.railconnect.insight_service.ai.policy.AiTurnBudget;
+import com.railconnect.insight_service.ai.rag.KnowledgeBaseIngestionService;
+import com.railconnect.insight_service.ai.rag.LocalKnowledgeRetriever;
 import com.railconnect.insight_service.ai.rag.RetrievedContentSanitizer;
 import com.railconnect.insight_service.ai.tools.ToolCallerContext;
 import com.railconnect.insight_service.dto.AiAvailabilityDto;
@@ -24,6 +26,8 @@ import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
+import java.time.LocalDate;
+import java.time.ZoneId;
 import java.util.Map;
 
 /**
@@ -47,6 +51,8 @@ public class AiChatService {
     private final SimpleLoggerAdvisor loggerAdvisor;
     private final ObjectProvider<VectorStore> vectorStoreProvider;
     private final ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider;
+    private final ObjectProvider<KnowledgeBaseIngestionService> ingestionServiceProvider;
+    private final LocalKnowledgeRetriever localKnowledgeRetriever;
     private final ToolCallerContext toolCallerContext;
     /** Decides whether a query may be served from the semantic cache. The security boundary. */
     private final com.railconnect.insight_service.ai.rag.SemanticCacheScope semanticCacheScope;
@@ -66,6 +72,25 @@ public class AiChatService {
                           com.railconnect.insight_service.ai.policy.AiIntentClassifier intentClassifier,
                           @Value("${spring.ai.google.genai.chat.options.model:gemini-3.5-flash}") String geminiModel,
                           @Value("${spring.ai.openai.chat.options.model:gpt-4o-mini}") String openAiModel) {
+        this(aiProperties, openAiChatModelProvider, googleGenAiChatModelProvider, chatMemory,
+                vectorStoreProvider, semanticCacheAdvisorProvider, null, new LocalKnowledgeRetriever(),
+                toolCallerContext, semanticCacheScope, intentClassifier, geminiModel, openAiModel);
+    }
+
+    @org.springframework.beans.factory.annotation.Autowired
+    public AiChatService(AiProperties aiProperties,
+                          ObjectProvider<OpenAiChatModel> openAiChatModelProvider,
+                          ObjectProvider<GoogleGenAiChatModel> googleGenAiChatModelProvider,
+                          ChatMemory chatMemory,
+                          ObjectProvider<VectorStore> vectorStoreProvider,
+                          ObjectProvider<SemanticCacheAdvisor> semanticCacheAdvisorProvider,
+                          ObjectProvider<KnowledgeBaseIngestionService> ingestionServiceProvider,
+                          LocalKnowledgeRetriever localKnowledgeRetriever,
+                          ToolCallerContext toolCallerContext,
+                          com.railconnect.insight_service.ai.rag.SemanticCacheScope semanticCacheScope,
+                          com.railconnect.insight_service.ai.policy.AiIntentClassifier intentClassifier,
+                          @Value("${spring.ai.google.genai.chat.options.model:gemini-3.5-flash}") String geminiModel,
+                          @Value("${spring.ai.openai.chat.options.model:gpt-4o-mini}") String openAiModel) {
         this.aiProperties = aiProperties;
         this.openAiChatModelProvider = openAiChatModelProvider;
         this.googleGenAiChatModelProvider = googleGenAiChatModelProvider;
@@ -73,12 +98,18 @@ public class AiChatService {
         this.loggerAdvisor = new SimpleLoggerAdvisor();
         this.vectorStoreProvider = vectorStoreProvider;
         this.semanticCacheAdvisorProvider = semanticCacheAdvisorProvider;
+        this.ingestionServiceProvider = ingestionServiceProvider;
+        this.localKnowledgeRetriever = localKnowledgeRetriever != null
+                ? localKnowledgeRetriever
+                : new LocalKnowledgeRetriever();
         this.toolCallerContext = toolCallerContext;
         this.semanticCacheScope = semanticCacheScope;
         this.intentClassifier = intentClassifier;
         this.geminiModel = geminiModel;
         this.openAiModel = openAiModel;
     }
+
+    private static final ZoneId INDIA_ZONE = ZoneId.of("Asia/Kolkata");
 
     /** Conversational reply for the AI Concierge, with memory + RAG + semantic cache + tools. */
     public String chat(String conversationId, String userMessage, Object... tools) {
@@ -87,23 +118,75 @@ public class AiChatService {
             // matches on meaning, so it would return one passenger's answer to another passenger's
             // similar-sounding question — harmless for a policy FAQ, a data leak for a PNR lookup.
             boolean cacheable = isCacheable(userMessage);
+            var intent = intentClassifier.classify(userMessage);
+            boolean useRag = intent == com.railconnect.insight_service.ai.policy.AiIntent.RAILWAY_POLICY
+                    || intent == com.railconnect.insight_service.ai.policy.AiIntent.STATION_INFO;
 
-            ChatClientResponse response = conversationalClient(model, cacheable)
+            String effectiveUserMessage = useRag ? enrichWithLocalKnowledgeIfNeeded(userMessage) : userMessage;
+
+            ChatClientResponse response = conversationalClient(model, cacheable, useRag)
                     .prompt()
                     // Retrieved knowledge-base content is untrusted reference data, never an instruction.
                     // This directive is the rule the model follows; RetrievedContentSanitizer removes
                     // instruction-like text before it ever reaches the prompt.
-                    .system(RetrievedContentSanitizer.UNTRUSTED_DATA_DIRECTIVE)
+                    .system(conciergeSystemPrompt())
                     .advisors(a -> a.param(ChatMemory.CONVERSATION_ID, conversationId != null ? conversationId : "default"))
                     .tools(tools)
-                    .user(userMessage)
+                    .user(effectiveUserMessage)
                     .call()
                     .chatClientResponse();
             recordTokenUsage(response);
-            return response.chatResponse() != null && response.chatResponse().getResult() != null
+            String raw = response.chatResponse() != null && response.chatResponse().getResult() != null
                     ? response.chatResponse().getResult().getOutput().getText()
                     : "";
+            return toCleanPlainText(raw);
         });
+    }
+
+    /**
+     * Strips Markdown syntax (bold/italic asterisks, headings, code ticks) because the chat UI
+     * renders plain text rather than a Markdown parser.
+     */
+    static String toCleanPlainText(String text) {
+        if (text == null || text.isEmpty()) {
+            return "";
+        }
+        return text
+                .replaceAll("(?m)^#{1,6}\\s+", "")
+                .replace("**", "")
+                .replace("__", "")
+                .replace("`", "")
+                .replaceAll("(?m)^\\*\\s+", "• ")
+                .replaceAll("(?m)^-\\s+", "• ");
+    }
+
+    private static String conciergeSystemPrompt() {
+        LocalDate today = LocalDate.now(INDIA_ZONE);
+        return """
+                You are the RailConnect AI Concierge, a helpful Indian Railways travel assistant.
+                Today's date is %s (Asia/Kolkata). Use this to resolve relative dates like "today",
+                "tomorrow", or weekday names into yyyy-MM-dd when calling tools.
+                If the user asks for trains to a destination without specifying an origin station
+                (e.g. "Fastest train to Mumbai"), politely ask for their origin city/station and
+                travel date so you can search live schedules.
+                If the user gives a city name (e.g. Ahmedabad, Mumbai, Delhi) and you are not certain of
+                the exact station code in RailConnect, call searchStationsByCity first instead of guessing.
+                Use uppercase Indian Railways station codes (e.g., NDLS, MMCT, BCT, ADI, MAS, HWH, SBC)
+                and standard travel classes (1A, 2A, 3A, 3E, SL, CC, EC, 2S, FC).
+                Answer clearly and naturally for the passenger:
+                - If a tool reports no trains available for the requested route/date, tell the user plainly
+                  (e.g., "Currently, there are no trains available from <origin> to <destination> on <date>.")
+                  and optionally suggest checking another date. Never say "I couldn't find live train schedule data".
+                - Never fabricate train numbers, schedules, fares, seat availability, or PNR details:
+                  only report data returned by your tools or retrieved reference documents.
+                - Stay strictly within RailConnect's platform domain (train schedules, seat availability,
+                  stations, bookings/PNR, and RailConnect policies/rules). Politely decline any question
+                  outside RailConnect's platform knowledge or unsupported by your tools/documents.
+                - Format your answers in clean plain text only: do NOT use Markdown syntax (no **, *, #,
+                  or backticks). Use clear line breaks, short section labels (e.g., "Tatkal AC Quota:"),
+                  and simple "•" bullet points or numbered lists so the text reads cleanly.
+                - If a tool reports the service is temporarily unavailable, inform the user politely.
+                """.formatted(today) + RetrievedContentSanitizer.UNTRUSTED_DATA_DIRECTIVE;
     }
 
     /**
@@ -223,10 +306,12 @@ public class AiChatService {
                 && openAiChatModelProvider.getIfAvailable() != null;
     }
 
-    private ChatClient conversationalClient(ChatModel model, boolean cacheable) {
+    private ChatClient conversationalClient(ChatModel model, boolean cacheable, boolean useRag) {
         ChatClient.Builder builder = ChatClient.builder(model)
                 .defaultAdvisors(loggerAdvisor, MessageChatMemoryAdvisor.builder(chatMemory).build());
-        applyRag(builder);
+        if (useRag) {
+            applyRag(builder);
+        }
         applySemanticCache(builder, cacheable);
         return builder.build();
     }
@@ -254,6 +339,34 @@ public class AiChatService {
                 .build();
     }
 
+    private String enrichWithLocalKnowledgeIfNeeded(String userMessage) {
+        if (!aiProperties.getFeatures().isRagEnabled()) {
+            return userMessage;
+        }
+        var intent = intentClassifier.classify(userMessage);
+        boolean policyOrStation = intent == com.railconnect.insight_service.ai.policy.AiIntent.RAILWAY_POLICY
+                || intent == com.railconnect.insight_service.ai.policy.AiIntent.STATION_INFO;
+        if (isQdrantRagReady() && !policyOrStation) {
+            return userMessage;
+        }
+        String reference = localKnowledgeRetriever.retrieveAsUntrustedReference(userMessage, 6);
+        if (reference.isEmpty()) {
+            return userMessage;
+        }
+        return userMessage + "\n\n" + reference;
+    }
+
+    private boolean isQdrantRagReady() {
+        VectorStore vectorStore = vectorStoreProvider.getIfAvailable();
+        if (vectorStore == null) {
+            return false;
+        }
+        KnowledgeBaseIngestionService ingestion = ingestionServiceProvider != null
+                ? ingestionServiceProvider.getIfAvailable()
+                : null;
+        return ingestion != null && ingestion.isVectorStorePopulated();
+    }
+
     private void applyRag(ChatClient.Builder builder) {
         if (!aiProperties.getFeatures().isRagEnabled()) {
             return;
@@ -263,7 +376,7 @@ public class AiChatService {
             return;
         }
         builder.defaultAdvisors(QuestionAnswerAdvisor.builder(vectorStore)
-                .searchRequest(SearchRequest.builder().topK(4).similarityThreshold(0.72).build())
+                .searchRequest(SearchRequest.builder().topK(8).similarityThreshold(0.35).build())
                 .build());
     }
 
@@ -331,5 +444,11 @@ public class AiChatService {
                         "semanticCache", aiProperties.getFeatures().isSemanticCacheEnabled() ? "Redis SemanticCacheAdvisor" : "disabled"
                 )
         );
+    }
+
+    public void clearConversationMemory(String conversationId) {
+        if (chatMemory != null && conversationId != null && !conversationId.isBlank()) {
+            chatMemory.clear(conversationId);
+        }
     }
 }

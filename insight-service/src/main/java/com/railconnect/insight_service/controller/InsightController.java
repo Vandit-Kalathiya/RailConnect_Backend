@@ -27,6 +27,7 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -127,6 +128,25 @@ public class InsightController {
         String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
         List<ChatMessage> messages = conciergeService.getConversationMessages(conversationId, effectiveUserId);
         return ResponseEntity.ok(ApiResponse.success(messages, "Conversation messages retrieved successfully", correlationId));
+    }
+
+    @DeleteMapping("/conversations/{conversationId}")
+    public ResponseEntity<ApiResponse<Void>> deleteConversation(
+            @PathVariable String conversationId,
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userId,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
+        conciergeService.deleteConversation(conversationId, effectiveUserId);
+        return ResponseEntity.ok(ApiResponse.success(null, "Conversation deleted successfully", correlationId));
+    }
+
+    @DeleteMapping("/conversations")
+    public ResponseEntity<ApiResponse<Void>> deleteAllConversations(
+            @RequestHeader(value = SecurityConstants.USER_ID_HEADER, required = false) String userId,
+            @RequestHeader(value = SecurityConstants.CORRELATION_ID_HEADER, required = false) String correlationId) {
+        String effectiveUserId = (userId != null && !userId.isBlank()) ? userId : "guest-user";
+        conciergeService.deleteAllConversations(effectiveUserId);
+        return ResponseEntity.ok(ApiResponse.success(null, "All conversations deleted successfully", correlationId));
     }
 
     @GetMapping("/recommendations")

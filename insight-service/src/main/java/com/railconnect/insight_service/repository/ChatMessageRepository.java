@@ -20,4 +20,11 @@ public interface ChatMessageRepository extends JpaRepository<ChatMessage, String
      */
     @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id = :conversationId ORDER BY m.createdAt ASC")
     List<ChatMessage> findByConversationIdOrderByCreatedAtAsc(@Param("conversationId") String conversationId);
+
+    @Query("SELECT m.conversation.id, COUNT(m) FROM ChatMessage m WHERE m.conversation.id IN :conversationIds GROUP BY m.conversation.id")
+    List<Object[]> countMessagesByConversationIds(@Param("conversationIds") List<String> conversationIds);
+
+    @Query("SELECT m FROM ChatMessage m WHERE m.conversation.id IN :conversationIds "
+            + "AND m.createdAt = (SELECT MAX(m2.createdAt) FROM ChatMessage m2 WHERE m2.conversation.id = m.conversation.id)")
+    List<ChatMessage> findLatestMessagesByConversationIds(@Param("conversationIds") List<String> conversationIds);
 }

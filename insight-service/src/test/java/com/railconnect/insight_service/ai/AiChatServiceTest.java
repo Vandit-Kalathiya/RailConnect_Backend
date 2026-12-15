@@ -52,9 +52,7 @@ class AiChatServiceTest {
     @BeforeEach
     void setUp() {
         aiProperties = new AiProperties();
-        when(openAiChatModel.getDefaultOptions()).thenReturn(OpenAiChatOptions.builder().build());
         when(openAiChatModel.getOptions()).thenReturn(OpenAiChatOptions.builder().build());
-        when(googleGenAiChatModel.getDefaultOptions()).thenReturn(GoogleGenAiChatOptions.builder().build());
         when(googleGenAiChatModel.getOptions()).thenReturn(GoogleGenAiChatOptions.builder().build());
     }
 
@@ -185,5 +183,13 @@ class AiChatServiceTest {
                 "the error must identify a rejected request, not a provider outage: " + ex.getMessage());
         assertNotNull(ex.getCause(), "the original cause must be preserved");
         verify(openAiChatModel, never()).call(any(Prompt.class));
+    }
+
+    @Test
+    void toCleanPlainText_stripsMarkdownAndFormatsBullets() {
+        String raw = "### Tatkal Rules\n- **AC Quota:** Opens at **10:00 AM IST**.\n* `SL` opens at 11:00 AM.";
+        String cleaned = AiChatService.toCleanPlainText(raw);
+
+        assertEquals("Tatkal Rules\n• AC Quota: Opens at 10:00 AM IST.\n• SL opens at 11:00 AM.", cleaned);
     }
 }
