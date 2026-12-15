@@ -93,7 +93,7 @@ class InsightServiceTest {
     @Test
     void chat_returnsAssistantReplyAndInvokedTools() {
         ChatConversation conversation = new ChatConversation("conv-1", "user-1", "PNR query");
-        when(conversationRepository.findById("conv-1")).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndUserId("conv-1", "user-1")).thenReturn(Optional.of(conversation));
         when(messageRepository.save(any(ChatMessage.class))).thenReturn(new ChatMessage());
         when(aiChatService.chat(eq("conv-1"), anyString(), any())).thenReturn("PNR 2849102847 is CONFIRMED.");
         when(railwayTools.drainInvokedTools()).thenReturn(List.of("checkPnrStatus"));
@@ -108,7 +108,7 @@ class InsightServiceTest {
     @Test
     void chat_degradesGracefullyWhenAiUnavailable() {
         ChatConversation conversation = new ChatConversation("conv-2", "user-1", "hi");
-        when(conversationRepository.findById("conv-2")).thenReturn(Optional.of(conversation));
+        when(conversationRepository.findByIdAndUserId("conv-2", "user-1")).thenReturn(Optional.of(conversation));
         when(messageRepository.save(any(ChatMessage.class))).thenReturn(new ChatMessage());
         when(aiChatService.chat(eq("conv-2"), anyString(), any())).thenThrow(new AiUnavailableException("no provider"));
 
